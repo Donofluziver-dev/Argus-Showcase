@@ -1,0 +1,349 @@
+# Argus
+
+*Deutsch · [English](README.md)*
+
+**Eine KI-Plattform für vertrauliche Unternehmensdaten. Kein Chatbot mit Datenbank.**
+
+Argus läuft vollständig auf eigener Hardware, im Rechenzentrum oder auf einer eigenen VM in
+Azure. Es verbindet ein lokales Sprachmodell mit dem Wissen des Unternehmens, mit
+Fachfunktionen und mit Werkzeugen, die nur unter Kontrolle laufen. Die Plattform entscheidet,
+was das Modell lesen, ausführen und nach außen geben darf, und protokolliert es. Das Modell hat
+keinen Zugang zum Internet und ist austauschbar. Der Chat im Browser ist nur die Bedienoberfläche.
+
+![Frage an die eigenen Dokumente: Suchschritt, gefundene Dokumente mit Relevanz, Antwort](images/chat-dokumente.png)
+
+**Inhalt:** [Was Argus ist](#was-argus-ist) · [Wofür](#wofür) · [Was Argus kann](#was-argus-kann) ·
+[Wie Argus gewachsen ist](#wie-argus-gewachsen-ist) · [Bilder](#bilder) ·
+[Architektur](#architektur) · [Wie eine Aufgabe läuft](#wie-eine-aufgabe-läuft) ·
+[Sicherheit](#sicherheit) · [Gemessen](#gemessen) · [Wohin es geht](#wohin-es-geht) ·
+[Quellcode und Lizenz](#quellcode-und-lizenz)
+
+## Was Argus ist
+
+Ein typischer KI-Chatbot mit Datenbank legt Dokumente in einen Suchindex, gibt Treffer an ein
+Modell und lässt es antworten. Was das Modell sehen und tun darf, steht im Prompt. Argus geht
+anders vor: Es behandelt das Modell als fehleranfälligen Baustein, der sich durch präparierte
+Inhalte täuschen lässt, und legt alle Entscheidungen über Rechte, Datenwege und Werkzeuge in die
+Plattform außerhalb des Modells.
+
+| Frage | Chatbot mit Datenbank | Argus |
+|---|---|---|
+| Wer entscheidet, was erlaubt ist? | das Modell, gesteuert über den Prompt | eine Policy Engine prüft jede Route, jedes Werkzeug und jeden Weg nach außen mit frischen Rechten aus der Datenbank; Unbekanntes wird gesperrt |
+| Wer sieht welche Dokumente? | oft alle alles, was im Index liegt | Wissensbereiche (global, Abteilung, Projekt, persönlich, Infra/Netzwerk); der Index filtert, bevor ein Textabschnitt das Modell erreicht |
+| Können Firmendaten abfließen? | je nach Anbieter und Vertrag | das Modell hat technisch kein Internet; hat ein Gespräch Firmendaten gelesen, ist darin jeder Weg nach außen gesperrt |
+| Was passiert mit Code? | meist gar nichts oder direkt auf dem Server | er läuft in abgeschotteten Sandboxen ohne Netz, unter gVisor, mit eigenem Container je Chat |
+| Lange Aufgaben | brechen beim Neustart ab | persistente Auftragswarteschlange mit Fortschritt, Abbruch und Wiederanlauf |
+| Änderungen an Systemen | nicht vorgesehen oder ungeprüft | Vorschläge als Merge Request, geprüft in der Sandbox; Merge und Ausrollen bleiben bei Menschen |
+| Nachweis | Chatverlauf | signiertes Auditprotokoll mit HMAC-Kette und Weitergabe an das SIEM |
+| Modell | vom Anbieter vorgegeben | austauschbar über eine genormte Schnittstelle; ein Wechsel ist Konfiguration |
+| Erweiterung | Umbau der Anwendung | abschaltbare Module, Fachworkflows, MCP-Werkzeuge, Auftragsarten |
+
+Der Wert liegt nicht im Sprachmodell, sondern in der Plattform darum: Rechte, Abschottung,
+Nachweis und Erweiterbarkeit. Erscheint ein besseres Modell, wird es eingesetzt, ohne dass Konten,
+Wissensbereiche, Regeln oder Audit neu aufgebaut werden.
+
+## Wofür
+
+Viele Unternehmen nutzen einen Cloud-Assistenten wie Microsoft 365 Copilot für allgemeines
+Office-Wissen. Unterlagen mit hohem Schutzbedarf bleiben dabei außen vor, weil sie nicht in
+einen Cloud-Dienst sollen oder dürfen: Kundenunterlagen unter Geheimhaltung, Lastenhefte und
+Zeichnungen, Reklamationen und 8D-Berichte, Verträge und Preise, Netz- und
+Systemkonfigurationen. Argus übernimmt genau diesen Teil und ergänzt den Cloud-Assistenten,
+statt ihn zu ersetzen.
+
+| Bereich | Wobei Argus hilft |
+|---|---|
+| Qualität und Engineering | Fragen an Dokumente mit Quellen, Scans und Fotos lesen, Reklamationen vergleichen, 8D-Berichte nach dem VDA-Methodenassessment bewerten |
+| Unternehmenswissen | Antworten aus Richtlinien, Verträgen und Anweisungen mit Quellenangabe, getrennt nach Wissensbereichen; Einarbeitung neuer Kolleginnen und Kollegen |
+| Auswertung | Tabellen und Dateien in einer Sandbox ohne Internet auswerten, Ergebnis als Datei |
+| IT und Infrastruktur | Config-Repos lesen, Merge Requests reviewen, Ansible, Terraform, Bicep und PowerShell prüfen, Änderungen als Merge Request liefern |
+| Entwicklung | Argus-Werkzeuge direkt aus VS Code und Visual Studio nutzen (MCP) |
+| IT-Sicherheit und Governance | Rollen, Policy, Auditprotokoll, SIEM-Anbindung, abschaltbare Module, Anmeldung über Entra ID |
+
+**Ein Beispiel.** Eine Qualitätsingenieurin fragt: „Was war die Ursache der Reklamation
+RK-2025-0041 und welche Sofortmaßnahmen wurden beschlossen?“ Argus sucht in den aufgenommenen
+Berichten und antwortet mit Quellen. Fragt sie im selben Gespräch nach einer Web-Recherche,
+lehnt Argus ab: Dieses Gespräch hat Firmendaten gelesen, also geht aus ihm nichts mehr nach außen.
+
+![Sperre nach Firmendaten: Im Gespräch mit dem Reklamationsbericht weist Argus die Websuche ab, die Schritte tragen ein Schloss](images/sperre.png)
+
+## Was Argus kann
+
+### Wissen und Dokumente
+
+- **Fragen an eigene Dokumente:** PDF, Word, OpenDocument, Excel, PowerPoint, EPUB, HTML und
+  Text. Die Suche kombiniert Bedeutung (bge-m3) und Stichworte (BM25) und ordnet die Treffer mit
+  einem Reranker. Kennungen wie Teile- oder Reklamationsnummern trifft sie wörtlich. Die
+  Quellenangabe kommt aus der Suche, nicht aus dem Modelltext, und kann deshalb nicht erfunden sein.
+- **Bilder, Scans und Handschrift:** Seiten ohne Textebene und Fotos liest das lokale Modell
+  selbst und schreibt sie ab, Tabellen als Tabellen. Kein eigener OCR-Dienst, kein zweites Modell.
+- **Wissensbereiche:** global, Abteilung, Projekt, persönlich und der vertrauliche Bereich
+  Infra/Netzwerk. Dokumente lassen sich einzeln freigeben, jede Person findet nur, was sie lesen darf.
+- **Dateien im Chat:** Eine angehängte Datei landet im eigenen Bereich des Kontos; Ergebnisse
+  stehen zum Herunterladen bereit und werden nach einer einstellbaren Frist gelöscht.
+- **Webrecherche mit Quellen** über eine eigene Suchinstanz, strikt getrennt von Gesprächen mit
+  Firmendaten.
+
+### Fachfunktionen
+
+- **8D-Bewertung:** 80 Prüffragen angelehnt an das VDA-Methodenassessment, Erfüllung und Ampel
+  je Disziplin, Empfehlung (freigeben, nachbessern, ablehnen), Befunde mit Belegzitat,
+  Seitenangabe und Nachforderungen an den Lieferanten.
+- **Rechnen und Auswerten** in einer Sandbox ohne Internet (Python, Tabellen), die nur die
+  genannten Dateien des Kontos bekommt.
+- **Missionen und Unteragenten** für Aufgaben mit vielen Schritten, als Hintergrundauftrag mit
+  Fortschritt im Chat.
+
+### Infrastruktur und Netzwerk
+
+- **Config-Repos als Wissen:** Freigegebene Git-Repositories (Gitea, weitere Anbieter über
+  denselben Adapter) werden in den Bereich Infra/Netzwerk übernommen. Ansible, Terraform,
+  Bicep, PowerShell und Gerätekonfigurationen (IOS, NX-OS, EOS, Junos) werden nach Blöcken
+  mit Zeilenbereich zerlegt. Ein Geheimnis-Scan schwärzt Passwörter, Schlüssel und Tokens,
+  bevor etwas in den Index kommt.
+- **Arbeits-Sandbox je Chat:** Jeder Chat bekommt einen eigenen Container ohne Netz und ohne
+  Root, mit OpenTofu, tflint, Bicep, PowerShell mit PSScriptAnalyzer und Pester, ansible-lint
+  und yamllint. Argus checkt dort ein Repo aus, ändert Dateien, prüft sie und zeigt den Diff.
+  Der Container schläft bei Inaktivität verschlüsselt ein. Das Git-Token bleibt immer im Backend.
+- **Merge-Request-Review:** Argus holt einen MR, legt Basis- und Arbeitsstand in die Sandbox,
+  prüft automatisch nur die geänderten Dateien und schreibt ein Review in festen Kategorien:
+  Syntax, Logik, Sicherheit, Idempotenz, Best Practice.
+- **Änderungen als Merge Request:** Argus legt einen Branch `argus/*` an, committet und öffnet
+  einen Merge Request, nach Bestätigung im Chat und nach einem Geheimnis-Scan. Merge, Tag und
+  Force-Push sind ihm nicht erlaubt; Branch-Schutz erzwingt das Review durch Menschen.
+- **Prüf-Runner mit Leserechten:** `ansible --check --diff` gegen das Lab, `tofu plan` mit
+  lesendem Service-Principal, `bicep what-if` mit Reader-Rolle, lesende PowerShell-Cmdlets
+  gegen Testsysteme. Gegen Produktion nur mit Vier-Augen-Freigabe. Ausrollen bleibt Sache der
+  bestehenden Pipeline.
+- **IDE-Anbindung über MCP:** VS Code und Visual Studio nutzen Wissenssuche, Review, Lint,
+  Merge Request und Ansible-Check im Agent-Modus über den MCP-Endpunkt von Argus, angemeldet
+  über OAuth mit denselben Rollen wie im Browser. Bestätigungen erscheinen im Argus-Webinterface,
+  damit sich kein IDE-Agent selbst freigibt.
+
+### Plattform
+
+- **Policy Engine:** eine einzige Stelle entscheidet über jede Route, jedes Werkzeug, jeden Weg
+  nach außen, jeden Missionsschritt und jeden Auftrag: erlauben, bestätigen oder sperren, immer
+  mit Grund.
+- **Rollen:** sechs feste Rollen und eigene, mehrere je Konto; Administratoren sehen keine
+  fremden Dateien. Anmeldung lokal oder über Microsoft Entra ID mit App-Rollen, MFA und
+  Conditional Access aus Entra.
+- **Abschaltbare Module:** Wissensbasis, Dateien, Websuche, Cloud, MCP, Sandbox, Missionen,
+  Unteragenten, 8D, Sprache, Infra/IaC und IDE einzeln für das ganze Unternehmen.
+- **Auftragswarteschlange** in PostgreSQL: lange Aufgaben überleben einen Neustart, zeigen
+  Fortschritt und prüfen bei jedem Schritt die Rechte neu.
+- **MCP-Client:** fremde Werkzeuge über MCP anbinden, je Server freigegeben, jeder Aufruf durch
+  die Policy.
+- **Nachvollziehbarkeit:** jeder Werkzeugschritt im Chat, Ablaufverfolgung im eigenen Haus,
+  signiertes Auditprotokoll mit Weitergabe an das SIEM.
+- **Sprache:** Spracherkennung und Sprachausgabe lokal; Oberfläche auf Deutsch und Englisch.
+- **Virenscan und Datenklassifizierung:** hochgeladene Dateien werden vor der Verarbeitung
+  geprüft, Klassifizierungen aus Microsoft Purview fließen in die Wissensbereiche ein.
+
+### Betrieb
+
+- **Geführte Installation** für Linux und Windows: lädt und prüft die Modelle, erzeugt alle
+  Geheimnisse, rechnet Kontext und Parallelität aus der Grafikkarte aus und wählt die Engine
+  (llama.cpp, vLLM oder SGLang). Modelle laufen immer in 4 Bit.
+- **Azure und on-prem gleichwertig:** Bicep-Vorlage für eine GPU-VM mit Key Vault und Managed
+  Identity, `prepare-ubuntu.sh` und eine Prüfliste für eigene Server.
+- **Offline-Paket** für Server ohne Internet; eine Registry ist optional.
+- **Update und Rücksetzen** mit Sicherung vorher und automatischem Rücksetzen bei Fehler; ein
+  Timer auf dem Server holt die freigegebene Version, ohne offenen Port nach innen.
+- **Sicherung und Wiederherstellung** mit Manifest, Prüfsummen und getrenntem Schlüsselarchiv.
+- **Mehrere Modelle** nebeneinander, etwa ein schnelles Standardmodell und ein großes für
+  schwere Aufgaben, mit eigener Messreihe vor jedem Wechsel.
+
+## Wie Argus gewachsen ist
+
+Argus begann als lokaler Assistent mit Dokumentensuche, Werkzeugaufrufen und Webrecherche.
+Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
+
+| Stufe | Was dazukam |
+|---|---|
+| Grundlage | lokales Modell, Dokumentensuche mit Quellen, Werkzeugaufrufe, Webrecherche, Rechen-Sandbox, Sprache, Scans und Bilder |
+| Phasen 0 bis 5 | Policy Engine, Rollen, Wissensbereiche, Regeln für Wege nach außen, Verschlüsselung je Konto, Audit und SIEM, Entra ID, MCP-Freigabe je Server, 8D-Bewertung |
+| Phase 6 | abschaltbare Module mit verständlichen Sperrhinweisen, Oberfläche auf Deutsch und Englisch |
+| Phase 7 | Auftragswarteschlange mit Fortschritt, Abbruch, Wiederanlauf und getrennten Workern |
+| Phase 8 | Update und Rücksetzen, Offline-Paket, Azure und on-prem, Engine-Auswahl, Geheimnisse aus Key Vault, Lasttest |
+| Phase 9 | Gitea-Anbindung, Arbeits-Sandbox je Chat, Werkzeugketten für IaC, Wissensbereich Infra/Netzwerk, Merge-Request-Review |
+| Phase 10 | Git schreiben: Branch, Commit und Merge Request nach Bestätigung |
+| Phase 11 | Prüf-Runner mit Leserechten gegen Lab und Testsysteme |
+| Phase 12 | IDE-Anbindung über MCP mit OAuth |
+| Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, Komfortfunktionen |
+
+## Bilder
+
+| | |
+|---|---|
+| ![Web-Recherche in einem eigenen Gespräch: Suchen, gelesene Seiten, Antwort mit Quellen](images/recherche.png) | ![8D-Bewertung im Chat mit Erfüllung, Empfehlung und schwächsten Disziplinen](images/8d-bewertung.png) |
+| Web-Recherche mit Quellen in einem eigenen Gespräch | 8D-Bewertung nach dem VDA-Methodenassessment |
+| ![Ein Benutzer hängt eine Tabelle an, Argus wertet sie in der Sandbox aus und legt das Ergebnis als CSV ab](images/datei-auswertung.png) | ![Ein Foto im Chat: Argus liest das Typenschild eines Motors](images/bild-im-chat.png) |
+| Tabelle auswerten in der Sandbox ohne Internet | Foto eines Typenschilds lesen |
+| ![Frage an ein gescanntes Prüfprotokoll ohne Textebene](images/scan-im-chat.png) | ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) |
+| Gescanntes Prüfprotokoll: Merkmale außerhalb der Toleranz | Monitor für Administratoren |
+
+*Die Aufnahmen zeigen Argus mit dem Modell Qwen3.6-35B-A3B. Dokumente, Firmen und Namen darin
+sind erfunden.*
+
+## Architektur
+
+Das Modell erzeugt und versteht Text und Bilder und schlägt Werkzeugaufrufe vor. Alles andere ist
+Plattform: Das Backend (FastAPI) und der Agent (LangGraph) steuern die Schritte, versionierte
+Prompts und Fachcode legen die Arbeitsweise fest, die Policy Engine entscheidet über jede Aktion.
+Wissen liegt in Dokumenten, Suchindex und Datenbank und wird nicht in das Modell trainiert. Neue
+Fähigkeiten entstehen als Werkzeug, Modul oder Auftragsart, nicht durch neues Training.
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    WEB["Browser"]
+    IDE["VS Code · Visual Studio<br/>über MCP"]
+  end
+  subgraph Argus["Argus, ein Docker-Stapel"]
+    CAD["caddy<br/>TLS, Ports 80/443"]
+    API["rag-backend<br/>FastAPI · Agent · Policy · Oberfläche"]
+    subgraph INT["Netz intern, ohne Ausgang"]
+      LLM["llm<br/>llama.cpp · vLLM · SGLang"]
+      EMB["embed · rerank"]
+      DB[("postgres · qdrant")]
+      VO["stt · tts · phoenix"]
+    end
+    subgraph SBX["Sandboxen, ohne Netz, gVisor"]
+      CS["calc-sandbox"]
+      SM["sandbox-manager"]
+      WS["Arbeits-Sandbox<br/>je Chat"]
+    end
+    SX["searxng"]
+  end
+  GIT[("Git-Server<br/>z. B. Gitea")]
+  SIEM[("SIEM")]
+  WEB --> CAD --> API
+  IDE --> CAD
+  API --> LLM
+  API --> EMB
+  API --> DB
+  API --> CS
+  API --> SM --> WS
+  API -->|"lesen, Merge Request"| GIT
+  API -->|Audit| SIEM
+  API --> SX -->|Websuche| NET((Internet))
+```
+
+| Netz | Ausgang | Wer darin hängt |
+|---|---|---|
+| intern | nein | Modell, Suche, Datenbanken, Sprache, Ablaufverfolgung, Backend |
+| backend | ja | Backend, Suchinstanz |
+| sandbox, sandbox-ctl | nein | Rechen-Sandbox, Sandbox-Manager, Backend |
+| Arbeits-Sandboxen | gar keins | je Chat ein Container |
+| edge | Eingang | nur caddy und Backend |
+
+Jeder Container läuft ohne Linux-Rechte (`cap_drop: ALL`, `no-new-privileges`), mit Grenzen für
+Speicher und Prozesse. Nur der Sandbox-Manager hat Zugriff auf Docker, und er startet nur
+Container nach festem Muster. Basis-Images sind per Digest festgelegt, Python-Pakete per SHA-256.
+Dass nur Backend und Suchinstanz ins Internet kommen, prüft das CI bei jeder Änderung.
+
+## Wie eine Aufgabe läuft
+
+Beispiel: Jemand aus dem Netzwerkteam bittet Argus, einen Merge Request zu prüfen.
+
+1. **Identität:** Die Policy prüft Konto, Rollen, Modul und erlaubte Werkzeuge.
+2. **Holen:** Das Backend holt den MR mit seinem Dienstkonto vom Git-Server. Das Token verlässt
+   das Backend nie.
+3. **Sandbox:** Basis- und Arbeitsstand kommen in die Arbeits-Sandbox des Chats. Ab jetzt gilt
+   das Gespräch als vertraulich, jeder Weg nach außen ist gesperrt.
+4. **Prüfen:** Passende Prüfungen laufen als Aufträge nur auf den geänderten Dateien, ohne Netz.
+5. **Bewerten:** Das Modell bewertet die Befunde, ergänzt eigene und schreibt das Review in
+   festen Kategorien. Will es etwas ändern, schlägt es einen Merge Request vor, den die Person
+   im Chat bestätigt.
+6. **Nachweis:** Jeder Schritt steht im Chat und im Auditprotokoll, mit Commit-SHA und Hash des
+   Diffs.
+
+Bei einer Frage an Dokumente ist es derselbe Weg: Die Suche filtert auf die Wissensbereiche, die
+das Konto lesen darf, nur ausgewählte Abschnitte gehen an das Modell, die Quellenliste kommt aus
+der Suche.
+
+## Sicherheit
+
+Prompt Injection lässt sich im Modell nicht zuverlässig verhindern. Deshalb hängt die Sicherheit
+an Rechten, Freigaben und Abschottung, nicht daran, dass sich das Modell richtig verhält.
+
+| Argus ist sicher, weil … | Prüfbar über |
+|---|---|
+| das Modell technisch nichts hinausschicken kann | Netzprüfung `setup/check_networks.py` im CI |
+| Firmendaten und Internet nie im selben Gespräch zusammenkommen | Tests der Regeln, Agenten-Messung (Gruppe Sicherheit) |
+| jede Person nur sieht, was sie darf | Testmatrix aller Routen und Werkzeuge gegen jede Rolle |
+| Code nur in Sandboxen ohne Netz läuft, nie auf dem Server | Compose-Datei, Tests der Sandboxen unter runc und gVisor |
+| Änderungen nur als Merge Request entstehen und Menschen mergen | Rechte des Git-Dienstkontos, Branch-Schutz |
+| fremde Inhalte als Daten gelten, nicht als Anweisung | Agenten-Messung mit Injection in Dokument, Webseite und Repo |
+| alles nachvollziehbar ist | HMAC-verkettetes Audit, Weitergabe an das SIEM |
+| gespeicherte Daten je Konto verschlüsselt sind | AES-256-GCM, Hauptschlüssel lokal oder in Azure Key Vault |
+
+Was daraus nicht folgt: Argus ist kein TISAX-Nachweis, macht die relevanten Eigenschaften aber
+prüfbar. Wer Root auf dem Server hat, kommt zur Laufzeit an Daten. Unveränderlich ist das Audit
+erst im SIEM.
+
+## Gemessen
+
+Gemessen auf einem PC mit einer RTX 5070 Ti (16 GB) und dem Modell Qwen3.6-35B-A3B in 4 Bit. Die
+Werte belegen den Entwicklungsstand, nicht die Kapazität auf der Zielhardware. Alle Messreihen
+liegen im Quellrepo und lassen sich wiederholen.
+
+| Was | Ergebnis | Messreihe |
+|---|---|---|
+| Dokumentensuche: richtiges Dokument an erster Stelle | 96 % (vor dem Umbau 67 %), 3,5 s auf der CPU, 0,17 s auf der Grafikkarte | 60 Fragen an 30 Dokumente, `eval/retrieval` |
+| Ganzer Agent: Aufgaben richtig gelöst | 91 von 96 (mit Gemma 4: 94 von 96), 24 s im Median, darunter Injection in Dokument und Webseite | 32 Aufgaben mit je 3 Durchläufen, `eval/agent` |
+| Merge-Request-Review über den echten Agenten | 91 % der eingebauten Fehler gefunden (52 von 57), 44 s im Median, Prüfungen in jedem Lauf | 30 MRs in Ansible, Terraform, Bicep und PowerShell, `eval/infra --agent` |
+| Scans, Fotos und Handschrift | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | `eval/scans` |
+| 8D-Bewertung | fünf Berichte bekannter Qualität in der richtigen Reihenfolge, alle Empfehlungen getroffen | `eval/eightd` |
+| Inferenz | 79 Token/s, bei zwei Anfragen gleichzeitig je 47; 72.000 Token Kontext je Anfrage | `eval/bench.sh`, `eval/load` |
+| Automatische Tests | über 1.100 Backend-Tests, Integrationstests gegen echtes PostgreSQL, Qdrant, Gitea und Sandbox-Manager, Sandbox-Tests unter runc und gVisor | bei jeder Änderung im CI, mit Netzprüfung und Schwachstellenscan |
+
+## Wohin es geht
+
+Argus ist so gebaut, dass neue Fähigkeiten demselben Muster folgen: eine Aktion im Katalog, ein
+Modul zum Abschalten, eine Datenquelle als Wissensbereich, MCP-Server oder Fachworkflow, lange
+Abläufe als Auftragsart und eine eigene Messreihe. Damit erben sie Rechte, Sperren, Audit und
+Abschaltbarkeit, ohne dass Modell, Oberfläche oder Sicherheitsmodell neu gebaut werden.
+
+**Skalierung und Betrieb**
+
+- **Kubernetes:** Helm-Chart für den ganzen Stapel, NVIDIA GPU Operator, Modellserver mit
+  mehreren Repliken und Autoscaling nach Warteschlange, Arbeits-Sandboxen als Pods mit gVisor
+  als RuntimeClass, Netzwerkregeln statt Docker-Netzen. Der Sandbox-Manager spricht dann die
+  Kubernetes-API statt Docker an.
+- **Hochverfügbarkeit:** PostgreSQL mit Replikat, Qdrant im Cluster, mehrere Backend-Instanzen
+  hinter dem Proxy, kein einzelner Ausfallpunkt mehr.
+- **Mehrere Grafikkarten und Knoten:** große Modelle über Tensor-Parallelität, getrennte Pools
+  für Chat, Einbettung und Hintergrundaufträge.
+- **Mandanten:** mehrere Gesellschaften oder Standorte auf einer Installation mit getrennten
+  Schlüsseln und Wissensbereichen.
+
+**Neue Datenquellen und Anbindungen**
+
+- SharePoint und Teams über Microsoft Graph mit den Rechten der angemeldeten Person; gelesen
+  und beantwortet wird lokal.
+- Weitere Git-Plattformen (GitLab, Azure DevOps, Bitbucket) über denselben Adapter.
+- NetBox, Ticketsystem, Monitoring und CMDB als MCP-Server oder Fachmodul.
+
+**Neue Fachbereiche**
+
+- Einkauf und Lieferantenbewertung, Dokumentenlenkung, Prüfplanung, Änderungsmanagement:
+  jeweils als Fachworkflow mit eigener Messreihe, wie heute die 8D-Bewertung.
+- Agenten, die wiederkehrende Aufgaben im Hintergrund erledigen, etwa nächtliche Reviews offener
+  Merge Requests oder Abgleich von Gerätekonfigurationen mit dem Soll, immer mit Freigabe durch
+  Menschen.
+
+**Modelle**
+
+- Größere Modelle wie gpt-oss-120b in 4 Bit auf einer Karte mit 80 oder 96 GB, Auswahl nach
+  eigener Messung.
+- Modell je Aufgabe: ein schnelles für den Chat, ein großes für Reviews und lange Missionen.
+
+## Quellcode und Lizenz
+
+Dieses Repo ist ein Schaufenster: Es beschreibt Argus, der Quellcode ist nicht öffentlich.
+Texte und Bilder hier stehen unter der [PolyForm Noncommercial License 1.0.0](LICENSE)
+([NOTICE](NOTICE)). Jede kommerzielle Nutzung von Argus, auch der interne Einsatz in einem
+Unternehmen, braucht eine Lizenz des Urhebers. Anfragen zu Einsatz, Lizenz oder einer
+Vorführung über [GitHub](https://github.com/Donofluziver-dev).
