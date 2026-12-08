@@ -109,10 +109,12 @@ company data, so nothing leaves it any more.
 - **Changes as merge requests:** Argus creates an `argus/*` branch, commits and opens a merge
   request after confirmation in the chat and a secret scan. Merge, tag and force-push are not
   allowed; branch protection enforces review by people.
-- **Read-only check runner:** `ansible --check --diff` against the lab, `tofu plan` with a
-  read-only service principal, `bicep what-if` with the Reader role, read-only PowerShell cmdlets
-  against test systems. Against production only with four-eyes approval. Rollout stays with the
-  existing pipeline.
+- **Read-only check runner:** `ansible-playbook --check --diff`, `tofu plan` and Bicep what-if
+  against approved target environments, with read-only accounts and a separate service principal.
+  An offline pre-check blocks what would still change something in check mode (`check_mode: false`,
+  local commands, providers outside the mirror). Against production only after approval by a
+  second person; nobody approves their own request. The result goes to the chat and to the merge
+  request. Rollout stays with the existing pipeline.
 - **IDE integration over MCP:** VS Code and Visual Studio use knowledge search, review, lint,
   merge request and Ansible check in agent mode through Argus's MCP endpoint, signed in via OAuth
   with the same roles as in the browser. Confirmations appear in the Argus web UI so no IDE agent
@@ -166,9 +168,9 @@ step it has become a platform.
 | Phase 8 | update and rollback, offline bundle, Azure and on-prem, engine choice, secrets from Key Vault, load test |
 | Phase 9 | Gitea integration, work sandbox per chat, IaC tool chains, infra/network knowledge area, merge request review |
 | Phase 10 | writing to Git: branch, commit and merge request after confirmation |
-| Phase 11 | read-only check runner against lab and test systems |
+| Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP with OAuth |
-| Phase 13 | several models, scaling, virus scan, Purview, convenience features |
+| Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
 
 ## Screenshots
 
@@ -180,6 +182,10 @@ step it has become a platform.
 | Analysing a table in the sandbox without internet | Reading a photo of a rating plate |
 | ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) | ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) |
 | Scanned inspection report: characteristics out of tolerance | Admin monitor |
+| ![Approval card before the merge request: repository, branch, changed file and diff, approve and reject buttons](images/git-freigabe-karte.png) | ![After approval: ansible-lint check, branch and merge request created](images/git-mr-ergebnis.png) |
+| Change to an Ansible role: approval with diff | Merge request after approval |
+| ![Git administration: approved repositories with write access and branch patterns](images/git-verwaltung.png) | |
+| Git administration with write approval per repository | |
 
 *The screenshots show Argus with the model Qwen3.6-35B-A3B. Documents, companies and names in
 them are made up. The UI is shown in German; it also runs in English.*
@@ -290,6 +296,7 @@ the source repository and can be repeated.
 | Document search: right document first | 96 % (67 % before the rework), 3.5 s on CPU, 0.17 s on GPU | 60 questions on 30 documents, `eval/retrieval` |
 | Whole agent: tasks solved correctly | 91 of 96 (with Gemma 4: 94 of 96), median 24 s, including injection in documents and web pages | 32 tasks with 3 runs each, `eval/agent` |
 | Merge request review through the real agent | 91 % of the planted defects found (52 of 57), median 44 s, checks in every run | 30 MRs in Ansible, Terraform, Bicep and PowerShell, `eval/infra --agent` |
+| Change as merge request through the real agent | 30 tasks with the change brake: 24 MRs created, 53 % of findings fixed (30 of 57), checks green in 18 of 30, 64 s median; clean code stays untouched in 4 of 5 cases, 14 unnecessary lines instead of 144 without the brake | `eval/infra --agent --fix` |
 | Scans, photos and handwriting | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | `eval/scans` |
 | 8D rating | five reports of known quality in the right order, all recommendations right | `eval/eightd` |
 | Inference | 79 tokens/s, 47 each with two parallel requests; 72,000 tokens of context per request | `eval/bench.sh`, `eval/load` |

@@ -111,10 +111,12 @@ lehnt Argus ab: Dieses Gespräch hat Firmendaten gelesen, also geht aus ihm nich
 - **Änderungen als Merge Request:** Argus legt einen Branch `argus/*` an, committet und öffnet
   einen Merge Request, nach Bestätigung im Chat und nach einem Geheimnis-Scan. Merge, Tag und
   Force-Push sind ihm nicht erlaubt; Branch-Schutz erzwingt das Review durch Menschen.
-- **Prüf-Runner mit Leserechten:** `ansible --check --diff` gegen das Lab, `tofu plan` mit
-  lesendem Service-Principal, `bicep what-if` mit Reader-Rolle, lesende PowerShell-Cmdlets
-  gegen Testsysteme. Gegen Produktion nur mit Vier-Augen-Freigabe. Ausrollen bleibt Sache der
-  bestehenden Pipeline.
+- **Prüf-Runner mit Leserechten:** `ansible-playbook --check --diff`, `tofu plan` und Bicep
+  what-if gegen freigegebene Zielumgebungen, mit Lesekonten und eigenem Service-Principal. Eine
+  Vorprüfung ohne Netz sperrt, was im Check-Modus trotzdem etwas ändern würde (`check_mode: false`,
+  lokale Befehle, Provider außerhalb des Spiegels). Gegen Produktion erst nach Freigabe durch eine
+  zweite Person; den eigenen Antrag gibt niemand selbst frei. Das Ergebnis geht in den Chat und an
+  den Merge Request. Ausrollen bleibt Sache der bestehenden Pipeline.
 - **IDE-Anbindung über MCP:** VS Code und Visual Studio nutzen Wissenssuche, Review, Lint,
   Merge Request und Ansible-Check im Agent-Modus über den MCP-Endpunkt von Argus, angemeldet
   über OAuth mit denselben Rollen wie im Browser. Bestätigungen erscheinen im Argus-Webinterface,
@@ -168,9 +170,9 @@ Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
 | Phase 8 | Update und Rücksetzen, Offline-Paket, Azure und on-prem, Engine-Auswahl, Geheimnisse aus Key Vault, Lasttest |
 | Phase 9 | Gitea-Anbindung, Arbeits-Sandbox je Chat, Werkzeugketten für IaC, Wissensbereich Infra/Netzwerk, Merge-Request-Review |
 | Phase 10 | Git schreiben: Branch, Commit und Merge Request nach Bestätigung |
-| Phase 11 | Prüf-Runner mit Leserechten gegen Lab und Testsysteme |
+| Phase 11 | Prüf-Runner mit Leserechten: Ansible-Check, `tofu plan` und Bicep what-if, Vier-Augen-Freigabe für Produktion |
 | Phase 12 | IDE-Anbindung über MCP mit OAuth |
-| Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, Komfortfunktionen |
+| Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
 
 ## Bilder
 
@@ -182,6 +184,10 @@ Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
 | Tabelle auswerten in der Sandbox ohne Internet | Foto eines Typenschilds lesen |
 | ![Frage an ein gescanntes Prüfprotokoll ohne Textebene](images/scan-im-chat.png) | ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) |
 | Gescanntes Prüfprotokoll: Merkmale außerhalb der Toleranz | Monitor für Administratoren |
+| ![Freigabekarte vor dem Merge Request: Repository, Branch, geänderte Datei und Diff, Knöpfe Genehmigen und Ablehnen](images/git-freigabe-karte.png) | ![Nach der Freigabe: Prüfung mit ansible-lint, Branch und Merge Request angelegt](images/git-mr-ergebnis.png) |
+| Änderung an einer Ansible-Rolle: Freigabe mit Diff | Merge Request nach der Freigabe |
+| ![Git-Verwaltung: freigegebene Repositories mit Schreibrecht und Branch-Mustern](images/git-verwaltung.png) | |
+| Git-Verwaltung mit Schreibfreigabe je Repository | |
 
 *Die Aufnahmen zeigen Argus mit dem Modell Qwen3.6-35B-A3B. Dokumente, Firmen und Namen darin
 sind erfunden.*
@@ -294,6 +300,7 @@ liegen im Quellrepo und lassen sich wiederholen.
 | Dokumentensuche: richtiges Dokument an erster Stelle | 96 % (vor dem Umbau 67 %), 3,5 s auf der CPU, 0,17 s auf der Grafikkarte | 60 Fragen an 30 Dokumente, `eval/retrieval` |
 | Ganzer Agent: Aufgaben richtig gelöst | 91 von 96 (mit Gemma 4: 94 von 96), 24 s im Median, darunter Injection in Dokument und Webseite | 32 Aufgaben mit je 3 Durchläufen, `eval/agent` |
 | Merge-Request-Review über den echten Agenten | 91 % der eingebauten Fehler gefunden (52 von 57), 44 s im Median, Prüfungen in jedem Lauf | 30 MRs in Ansible, Terraform, Bicep und PowerShell, `eval/infra --agent` |
+| Änderung als Merge Request über den echten Agenten | 30 Aufgaben mit Änderungsbremse: 24 MRs angelegt, 53 % der Befunde behoben (30 von 57), Prüfungen in 18 von 30 grün, 64 s im Median; sauberer Code bleibt in 4 von 5 Fällen unverändert, 14 unnötige Zeilen statt 144 ohne Bremse | `eval/infra --agent --fix` |
 | Scans, Fotos und Handschrift | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | `eval/scans` |
 | 8D-Bewertung | fünf Berichte bekannter Qualität in der richtigen Reihenfolge, alle Empfehlungen getroffen | `eval/eightd` |
 | Inferenz | 79 Token/s, bei zwei Anfragen gleichzeitig je 47; 72.000 Token Kontext je Anfrage | `eval/bench.sh`, `eval/load` |
