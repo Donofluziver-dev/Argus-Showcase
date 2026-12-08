@@ -54,7 +54,7 @@ statt ihn zu ersetzen.
 
 | Bereich | Wobei Argus hilft |
 |---|---|
-| Qualität und Engineering | Fragen an Dokumente mit Quellen, Scans und Fotos lesen, Reklamationen vergleichen, 8D-Berichte nach dem VDA-Methodenassessment bewerten |
+| Qualität und Engineering | Fragen an Dokumente mit Quellen, Scans und Fotos lesen, Reklamationen vergleichen, 8D-Berichte nach ISO 9001 bewerten |
 | Unternehmenswissen | Antworten aus Richtlinien, Verträgen und Anweisungen mit Quellenangabe, getrennt nach Wissensbereichen; Einarbeitung neuer Kolleginnen und Kollegen |
 | Auswertung | Tabellen und Dateien in einer Sandbox ohne Internet auswerten, Ergebnis als Datei |
 | IT und Infrastruktur | Config-Repos lesen, Merge Requests reviewen, Ansible, Terraform, Bicep und PowerShell prüfen, Änderungen als Merge Request liefern |
@@ -87,9 +87,12 @@ lehnt Argus ab: Dieses Gespräch hat Firmendaten gelesen, also geht aus ihm nich
 
 ### Fachfunktionen
 
-- **8D-Bewertung:** 80 Prüffragen angelehnt an das VDA-Methodenassessment, Erfüllung und Ampel
-  je Disziplin, Empfehlung (freigeben, nachbessern, ablehnen), Befunde mit Belegzitat,
-  Seitenangabe und Nachforderungen an den Lieferanten.
+- **8D-Bewertung nach ISO 9001:** Argus bewertet 8D-Berichte als Nachweis für Korrekturmaßnahmen,
+  wie ISO 9001 sie fordert. Grundlage sind 80 Prüffragen, die sich am VDA-Methodenassessment
+  orientieren. Die Fragen und die Testberichte für die Messung sind aus dem allgemeinen Fachwissen
+  aktueller Frontier-KI-Modelle entstanden, nicht aus kopierten Norm- oder Verbandstexten. Ergebnis:
+  Erfüllung und Ampel je Disziplin, Empfehlung (freigeben, nachbessern, ablehnen), Befunde mit
+  Belegzitat, Seitenangabe und Nachforderungen an den Lieferanten.
 - **Rechnen und Auswerten** in einer Sandbox ohne Internet (Python, Tabellen), die nur die
   genannten Dateien des Kontos bekommt.
 - **Missionen und Unteragenten** für Aufgaben mit vielen Schritten, als Hintergrundauftrag mit
@@ -219,18 +222,24 @@ welche Branch-Namen es anlegen darf und welche Branches geschützt sind.
   Argus 24 Merge Requests angelegt und 53 % der Fehler behoben, ohne in 4 von 5 Fällen bereits
   korrekten Code anzufassen (siehe [Gemessen](#gemessen)).
 
-**Nächster Schritt, Prüfen vor dem Merge (Phase 11):** Argus kann eine Änderung auch lesend gegen
-echte Lab- oder Testsysteme prüfen (`ansible --check`, `tofu plan`, Bicep what-if) und das Ergebnis
-an den Merge Request hängen. Läufe gegen Produktion brauchen die Freigabe einer zweiten Person.
+**Prüfen vor dem Merge (Phase 11):** Bevor jemand den Merge Request zusammenführt, prüft Argus die
+Änderung lesend gegen echte Lab- oder Testsysteme (`ansible --check`, `tofu plan`, Bicep what-if).
+Das Ergebnis schreibt Argus selbst auf die Bestätigungskarte und in den Merge Request, nicht das
+Sprachmodell; eine geschönte Zusammenfassung fällt so sofort auf. Läufe gegen Produktion brauchen
+die Freigabe einer zweiten Person, und ausrollen kann Argus dabei nichts.
 
 ## Wie Argus gewachsen ist
 
-Argus begann als lokaler Assistent mit Dokumentensuche, Werkzeugaufrufen und Webrecherche.
-Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
+Am Anfang stand eine fertige Lösung, bei der jede Anfrage von Hand als Agenten-Aufruf markiert
+werden musste. Daraus wurde Schritt für Schritt ein eigener Agent und schließlich eine Plattform
+für Unternehmen. Auch die Grundlage ist erst nach und nach gewachsen.
 
 | Stufe | Was dazukam |
 |---|---|
-| Grundlage | lokales Modell, Dokumentensuche mit Quellen, Werkzeugaufrufe, Webrecherche, Rechen-Sandbox, Sprache, Scans und Bilder |
+| Anfang | eigener Agent statt fertiger Chat-Lösung: lokales Modell, Dokumentensuche mit Quellen (RAG), Werkzeugaufrufe, die das Modell selbst wählt, Nachdenken vor schwierigen Antworten |
+| Ausbau | Webrecherche über eine eigene SearXNG-Instanz statt des kostenpflichtigen Cloud-Dienstes Tavily, Rechen-Sandbox, Aktionen nur mit Rückfrage, Dateizugriff über MCP, Sprache und Telegram |
+| Charakter und Gedächtnis | Verhalten, Fähigkeiten und Arbeitsweise in eigenen Dateien (Soul, Skills, Agents), Gedächtnis, das aus Gesprächen dazulernt, Missionen mit Unteragenten, Scans und Bilder |
+| Eigene Oberfläche | erst Chainlit, dann Open WebUI, heute eine selbst gebaute Weboberfläche mit Dashboard, Sprachkonsole und Messwerten, die Rollen und Rechte kennt |
 | Phasen 0 bis 5 | Policy Engine, Rollen, Wissensbereiche, Regeln für Wege nach außen, Verschlüsselung je Konto, Audit und SIEM, Entra ID, MCP-Freigabe je Server, 8D-Bewertung |
 | Phase 6 | abschaltbare Module mit verständlichen Sperrhinweisen, Oberfläche auf Deutsch und Englisch |
 | Phase 7 | Auftragswarteschlange mit Fortschritt, Abbruch, Wiederanlauf und getrennten Workern |
@@ -239,14 +248,15 @@ Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
 | Phase 10 | Git schreiben: Branch, Commit und Merge Request nach Bestätigung |
 | Phase 11 | Prüf-Runner mit Leserechten: Ansible-Check, `tofu plan` und Bicep what-if, Vier-Augen-Freigabe für Produktion |
 | Phase 12 | IDE-Anbindung über MCP mit OAuth |
-| Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
+| Als Nächstes: Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
+| Danach | lernende Abläufe nach dem Vorbild des offenen Hermes Agent: Skills aus erledigten Aufgaben, Suche im Gedächtnis, zeitgesteuerte Aufträge, weitere Kanäle (siehe [Wohin es geht](#wohin-es-geht)) |
 
 ## Bilder
 
 | | |
 |---|---|
 | ![Web-Recherche in einem eigenen Gespräch: Suchen, gelesene Seiten, Antwort mit Quellen](images/recherche.png) | ![8D-Bewertung im Chat mit Erfüllung, Empfehlung und schwächsten Disziplinen](images/8d-bewertung.png) |
-| Web-Recherche mit Quellen in einem eigenen Gespräch | 8D-Bewertung nach dem VDA-Methodenassessment |
+| Web-Recherche mit Quellen in einem eigenen Gespräch | 8D-Bewertung nach ISO 9001, Prüffragen angelehnt an das VDA-Methodenassessment |
 | ![Ein Benutzer hängt eine Tabelle an, Argus wertet sie in der Sandbox aus und legt das Ergebnis als CSV ab](images/datei-auswertung.png) | ![Ein Foto im Chat: Argus liest das Typenschild eines Motors](images/bild-im-chat.png) |
 | Tabelle auswerten in der Sandbox ohne Internet | Foto eines Typenschilds lesen |
 | ![Frage an ein gescanntes Prüfprotokoll ohne Textebene](images/scan-im-chat.png) | ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) |
@@ -375,6 +385,27 @@ Argus ist so gebaut, dass neue Fähigkeiten demselben Muster folgen: eine Aktion
 Modul zum Abschalten, eine Datenquelle als Wissensbereich, MCP-Server oder Fachworkflow, lange
 Abläufe als Auftragsart und eine eigene Messreihe. Damit erben sie Rechte, Sperren, Audit und
 Abschaltbarkeit, ohne dass Modell, Oberfläche oder Sicherheitsmodell neu gebaut werden.
+
+**Als Nächstes: Phase 13**
+
+- Mehrere Modelle gleichzeitig, Auswahl je Aufgabe, und Skalierung über mehrere Instanzen.
+- Virenscan für Uploads und Microsoft Purview für Vertraulichkeitsbezeichnungen.
+- Lesendes PowerShell gegen Testsysteme, mit denselben Prüf-Runnern und Freigaben wie Phase 11.
+- Komfortfunktionen im Chat und in der Verwaltung.
+
+**Danach: lernende Abläufe**
+
+Nach dem Vorbild des offenen Hermes Agent soll Argus aus seiner Arbeit lernen, ohne die Kontrolle
+aus der Hand zu geben:
+
+- **Skills aus Erfahrung:** Nach einer gelösten Aufgabe schlägt Argus einen wiederverwendbaren
+  Ablauf vor und verbessert ihn mit der Zeit. Neue oder geänderte Skills gelten erst nach Freigabe.
+- **Gedächtnis mit Suche:** frühere Gespräche und Ergebnisse gezielt wiederfinden, nur innerhalb
+  der eigenen Rechte.
+- **Zeitgesteuerte Aufträge:** wiederkehrende Berichte und Prüfungen planen, als normale Aufträge
+  mit Audit.
+- **Weitere Kanäle:** neben Weboberfläche und Telegram auch Teams oder E-Mail, mit denselben
+  Rollen und Sperren.
 
 **Skalierung und Betrieb**
 

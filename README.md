@@ -52,7 +52,7 @@ exactly that part and complements the cloud assistant instead of replacing it.
 
 | Area | What Argus helps with |
 |---|---|
-| Quality and engineering | questions to documents with sources, reading scans and photos, comparing complaints, rating 8D reports against the VDA method assessment |
+| Quality and engineering | questions to documents with sources, reading scans and photos, comparing complaints, rating 8D reports according to ISO 9001 |
 | Company knowledge | answers from policies, contracts and work instructions with sources, separated by knowledge area; onboarding new colleagues |
 | Analysis | analysing tables and files in a sandbox without internet, results as a file |
 | IT and infrastructure | reading config repos, reviewing merge requests, checking Ansible, Terraform, Bicep and PowerShell, delivering changes as merge requests |
@@ -85,9 +85,12 @@ company data, so nothing leaves it any more.
 
 ### Domain functions
 
-- **8D rating:** 80 questions based on the VDA method assessment, fulfilment and traffic light
-  per discipline, recommendation (approve, rework, reject), findings with quote, page and
-  requests to the supplier.
+- **8D rating according to ISO 9001:** Argus rates 8D reports as evidence of corrective action,
+  as ISO 9001 requires. It uses 80 questions modelled on the VDA method assessment. The questions
+  and the test reports used for measuring came from the general domain knowledge of current
+  frontier AI models, not from copied standard or association texts. Result: fulfilment and
+  traffic light per discipline, recommendation (approve, rework, reject), findings with quote,
+  page and requests to the supplier.
 - **Calculation and analysis** in a sandbox without internet (Python, tables) that only gets the
   account's named files.
 - **Missions and sub-agents** for tasks with many steps, as background jobs with progress in the
@@ -213,18 +216,24 @@ which branch names it may create and which branches are protected.
   merge requests and fixed 53 % of the defects, without touching code that was already correct
   in 4 of 5 cases (see [Measured](#measured)).
 
-**Next step, check before merging (Phase 11):** Argus can also test a change against real lab
-or test systems in read-only mode (`ansible --check`, `tofu plan`, Bicep what-if) and attach the
-result to the merge request. Runs against production need approval by a second person.
+**Check before merging (Phase 11):** Before anyone merges the request, Argus tests the change
+read-only against real lab or test systems (`ansible --check`, `tofu plan`, Bicep what-if). Argus
+itself writes the result onto the confirmation card and into the merge request, not the language
+model, so a glossed-over summary stands out at once. Runs against production need approval by a
+second person, and Argus cannot roll anything out.
 
 ## How Argus grew
 
-Argus started as a local assistant with document search, tool calls and web research. Step by
-step it has become a platform.
+It started with an off-the-shelf tool where every request had to be marked by hand as an agent
+call. Step by step this became an agent of its own and finally a platform for companies. The
+foundation itself also grew piece by piece.
 
 | Stage | What was added |
 |---|---|
-| Foundation | local model, document search with sources, tool calls, web research, calculation sandbox, speech, scans and images |
+| Start | own agent instead of an off-the-shelf chat tool: local model, document search with sources (RAG), tool calls the model chooses itself, thinking before hard answers |
+| Expansion | web research through an own SearXNG instance instead of the paid cloud service Tavily, calculation sandbox, actions only after confirmation, file access over MCP, speech and Telegram |
+| Character and memory | behaviour, skills and way of working in separate files (Soul, Skills, Agents), memory that learns from conversations, missions with sub-agents, scans and images |
+| Own interface | first Chainlit, then Open WebUI, today a self-built web interface with dashboard, voice console and metrics that knows roles and permissions |
 | Phases 0 to 5 | policy engine, roles, knowledge areas, rules for outbound paths, per-account encryption, audit and SIEM, Entra ID, MCP approval per server, 8D rating |
 | Phase 6 | switchable modules with clear block messages, UI in German and English |
 | Phase 7 | job queue with progress, cancel, resume and separate workers |
@@ -233,14 +242,15 @@ step it has become a platform.
 | Phase 10 | writing to Git: branch, commit and merge request after confirmation |
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP with OAuth |
-| Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
+| Next: Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
+| After that | learning workflows modelled on the open Hermes Agent: skills from finished tasks, searchable memory, scheduled jobs, more channels (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
 
 | | |
 |---|---|
 | ![Web research in a separate conversation: searches, pages read, answer with sources](images/recherche.png) | ![8D rating in the chat with fulfilment, recommendation and weakest disciplines](images/8d-bewertung.png) |
-| Web research with sources in a separate conversation | 8D rating against the VDA method assessment |
+| Web research with sources in a separate conversation | 8D rating according to ISO 9001, questions modelled on the VDA method assessment |
 | ![A user attaches a table, Argus analyses it in the sandbox and stores the result as CSV](images/datei-auswertung.png) | ![A photo in the chat: Argus reads a motor's rating plate](images/bild-im-chat.png) |
 | Analysing a table in the sandbox without internet | Reading a photo of a rating plate |
 | ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) | ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) |
@@ -367,6 +377,26 @@ Argus is built so that new capabilities follow the same pattern: an action in th
 module to switch it off, a data source as knowledge area, MCP server or domain workflow, long
 runs as a job type, and a benchmark of its own. That way they inherit permissions, blocks, audit
 and the off switch without rebuilding model, UI or security model.
+
+**Next: Phase 13**
+
+- Several models at once, choice per task, and scaling across several instances.
+- Virus scan for uploads and Microsoft Purview for sensitivity labels.
+- Read-only PowerShell against test systems, with the same check runners and approvals as Phase 11.
+- Convenience features in chat and administration.
+
+**After that: learning workflows**
+
+Modelled on the open Hermes Agent, Argus is meant to learn from its work without giving up
+control:
+
+- **Skills from experience:** after a solved task Argus proposes a reusable workflow and improves
+  it over time. New or changed skills only apply after approval.
+- **Searchable memory:** find earlier conversations and results again, only within one's own
+  permissions.
+- **Scheduled jobs:** plan recurring reports and checks as normal jobs with audit.
+- **More channels:** besides the web interface and Telegram also Teams or e-mail, with the same
+  roles and blocks.
 
 **Scaling and operations**
 
