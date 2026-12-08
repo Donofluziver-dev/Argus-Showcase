@@ -13,7 +13,7 @@ is only the user interface.
 ![Question to your own documents: search step, documents found with relevance, answer](images/chat-dokumente.png)
 
 **Contents:** [What Argus is](#what-argus-is) · [What it is for](#what-it-is-for) ·
-[What Argus can do](#what-argus-can-do) · [How Argus grew](#how-argus-grew) ·
+[What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [How Argus grew](#how-argus-grew) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) ·
 [How a task runs](#how-a-task-runs) · [Security](#security) · [Measured](#measured) ·
 [Where it is heading](#where-it-is-heading) · [Source code and license](#source-code-and-license)
@@ -154,6 +154,69 @@ company data, so nothing leaves it any more.
 - **Several models** side by side, for example a fast default model and a large one for hard
   tasks, each measured before a switch.
 
+## Example: Argus fixes a network configuration
+
+Many companies keep the configuration of their servers, switches and cloud resources as text
+files in **Git**, a version history for files. Every change is recorded with author and reason.
+Before a change becomes effective, it is proposed as a **merge request**: a colleague looks at
+it, approves it, and only then does an automated pipeline roll it out. This "four-eyes"
+principle is what keeps a typo from taking down the network.
+
+Argus works inside exactly this process. It can find and fix errors, but it can never roll out
+anything itself. The example below shows a real run with a demo repository.
+
+**1. The request.** An administrator writes in the chat: *"In the SNMP role of our network
+repository, passwords end up in the log and certificate checking is switched off. Fix both,
+check it and propose the change as a merge request."*
+
+**2. Argus works in a sealed copy.** Argus copies the repository into a sandbox that belongs to
+this chat only: a container without network access and without administrator rights. There it
+reads the files, makes the change and runs the same check tools a person would use (here
+`ansible-lint`). Nothing leaves the sandbox at this point, and the real systems are not touched.
+
+**3. A person approves.** Before anything is written to Git, Argus shows an approval card with
+exactly what will change: repository, new branch, changed file and the line-by-line difference
+(red = removed, green = added). A secret scan has already checked that no password is in the
+change. Only the button *Approve* lets it continue.
+
+![Approval card before the merge request: repository, branch, changed file and diff, approve and reject buttons](images/git-freigabe-karte.png)
+
+*The approval card: one line added (`no_log: true` hides the passwords), one line removed
+(`validate_certs: false` switched certificate checking off). The yellow warning says the service
+account could merge into `main` itself, so the administrator should tighten that in Git.*
+
+**4. Argus creates the merge request and explains it.** After approval Argus creates its own
+branch (always named `argus/...`), commits the change and opens the merge request. In the chat it
+explains what it changed, which check findings were already there before and links the merge
+request. Each step is listed with its duration.
+
+![After approval: ansible-lint check, branch and merge request created](images/git-mr-ergebnis.png)
+
+**5. People decide.** A colleague reviews the merge request in Git as usual and merges it. The
+company's existing pipeline rolls it out. Argus is not allowed to merge, tag, force-push or touch
+protected branches; these rules are enforced by the platform, not by the model's good behaviour.
+
+**Who may do what** is set by an administrator per repository: whether Argus may write at all,
+which branch names it may create and which branches are protected.
+
+![Git administration: approved repositories with write access and branch patterns](images/git-verwaltung.png)
+
+**Why this matters for a company**
+
+- **No risk to running systems:** Argus never changes a server, a switch or a cloud resource
+  directly. It only proposes, people decide.
+- **Fully traceable:** every proposal is a normal merge request in Git, every action in Argus is
+  in the signed audit log.
+- **Saves expert time:** finding the problem, fixing it, running the checks and writing the
+  description is done in about a minute; the expert only reviews.
+- **Measured, not promised:** in a test with 30 deliberately broken changes Argus created 24
+  merge requests and fixed 53 % of the defects, without touching code that was already correct
+  in 4 of 5 cases (see [Measured](#measured)).
+
+**Next step, check before merging (Phase 11):** Argus can also test a change against real lab
+or test systems in read-only mode (`ansible --check`, `tofu plan`, Bicep what-if) and attach the
+result to the merge request. Runs against production need approval by a second person.
+
 ## How Argus grew
 
 Argus started as a local assistant with document search, tool calls and web research. Step by
@@ -182,10 +245,6 @@ step it has become a platform.
 | Analysing a table in the sandbox without internet | Reading a photo of a rating plate |
 | ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) | ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) |
 | Scanned inspection report: characteristics out of tolerance | Admin monitor |
-| ![Approval card before the merge request: repository, branch, changed file and diff, approve and reject buttons](images/git-freigabe-karte.png) | ![After approval: ansible-lint check, branch and merge request created](images/git-mr-ergebnis.png) |
-| Change to an Ansible role: approval with diff | Merge request after approval |
-| ![Git administration: approved repositories with write access and branch patterns](images/git-verwaltung.png) | |
-| Git administration with write approval per repository | |
 
 *The screenshots show Argus with the model Qwen3.6-35B-A3B. Documents, companies and names in
 them are made up. The UI is shown in German; it also runs in English.*

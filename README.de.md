@@ -13,6 +13,7 @@ keinen Zugang zum Internet und ist austauschbar. Der Chat im Browser ist nur die
 ![Frage an die eigenen Dokumente: Suchschritt, gefundene Dokumente mit Relevanz, Antwort](images/chat-dokumente.png)
 
 **Inhalt:** [Was Argus ist](#was-argus-ist) · [Wofür](#wofür) · [Was Argus kann](#was-argus-kann) ·
+[Beispiel: Git](#beispiel-argus-korrigiert-eine-netzwerk-konfiguration) ·
 [Wie Argus gewachsen ist](#wie-argus-gewachsen-ist) · [Bilder](#bilder) ·
 [Architektur](#architektur) · [Wie eine Aufgabe läuft](#wie-eine-aufgabe-läuft) ·
 [Sicherheit](#sicherheit) · [Gemessen](#gemessen) · [Wohin es geht](#wohin-es-geht) ·
@@ -156,6 +157,72 @@ lehnt Argus ab: Dieses Gespräch hat Firmendaten gelesen, also geht aus ihm nich
 - **Mehrere Modelle** nebeneinander, etwa ein schnelles Standardmodell und ein großes für
   schwere Aufgaben, mit eigener Messreihe vor jedem Wechsel.
 
+## Beispiel: Argus korrigiert eine Netzwerk-Konfiguration
+
+Viele Firmen pflegen die Konfiguration ihrer Server, Switches und Cloud-Ressourcen als
+Textdateien in **Git**, einer Versionsgeschichte für Dateien. Jede Änderung wird mit Autor und
+Grund festgehalten. Bevor eine Änderung wirksam wird, wird sie als **Merge Request** vorgeschlagen:
+Eine Kollegin oder ein Kollege schaut sie an, gibt sie frei, und erst dann rollt eine automatische
+Pipeline sie aus. Dieses Vier-Augen-Prinzip verhindert, dass ein Tippfehler das Netz lahmlegt.
+
+Argus arbeitet genau in diesem Ablauf mit. Es kann Fehler finden und beheben, aber nie selbst
+etwas ausrollen. Das Beispiel unten zeigt einen echten Durchlauf mit einem Demo-Repository.
+
+**1. Der Auftrag.** Ein Administrator schreibt im Chat: *"In der SNMP-Rolle unseres
+Netzwerk-Repositorys landen Passwörter im Log und die Zertifikatsprüfung ist abgeschaltet. Behebe
+beides, prüfe es und schlage die Änderung als Merge Request vor."*
+
+**2. Argus arbeitet in einer abgeschotteten Kopie.** Argus kopiert das Repository in eine
+Sandbox, die nur zu diesem Chat gehört: ein Container ohne Netzzugang und ohne Administratorrechte.
+Dort liest es die Dateien, ändert sie und lässt dieselben Prüfwerkzeuge laufen, die auch ein Mensch
+nutzen würde (hier `ansible-lint`). Bis hierhin verlässt nichts die Sandbox, und die echten
+Systeme bleiben unberührt.
+
+**3. Ein Mensch gibt frei.** Bevor etwas in Git geschrieben wird, zeigt Argus eine Freigabekarte
+mit genau dem, was sich ändert: Repository, neuer Branch, geänderte Datei und der Unterschied
+Zeile für Zeile (rot = entfernt, grün = hinzugefügt). Ein Geheimnis-Scan hat vorher geprüft, dass
+kein Passwort in der Änderung steckt. Erst der Knopf *Genehmigen* lässt es weiterlaufen.
+
+![Freigabekarte vor dem Merge Request: Repository, Branch, geänderte Datei und Diff, Knöpfe Genehmigen und Ablehnen](images/git-freigabe-karte.png)
+
+*Die Freigabekarte: eine Zeile kommt dazu (`no_log: true` versteckt die Passwörter), eine fällt
+weg (`validate_certs: false` hatte die Zertifikatsprüfung abgeschaltet). Die gelbe Warnung sagt,
+dass das Dienstkonto selbst nach `main` mergen dürfte; das sollte der Administrator in Git
+einschränken.*
+
+**4. Argus legt den Merge Request an und erklärt ihn.** Nach der Freigabe legt Argus einen eigenen
+Branch an (immer `argus/...`), committet die Änderung und öffnet den Merge Request. Im Chat erklärt
+es, was es geändert hat, welche Prüfbefunde schon vorher da waren, und verlinkt den Merge Request.
+Jeder Schritt steht mit seiner Dauer daneben.
+
+![Nach der Freigabe: Prüfung mit ansible-lint, Branch und Merge Request angelegt](images/git-mr-ergebnis.png)
+
+**5. Menschen entscheiden.** Eine Kollegin prüft den Merge Request wie gewohnt in Git und führt
+ihn zusammen. Die vorhandene Pipeline der Firma rollt ihn aus. Argus darf nicht mergen, nicht
+taggen, nicht mit Gewalt überschreiben und keine geschützten Branches anfassen; diese Regeln setzt
+die Plattform durch, nicht das Wohlverhalten des Modells.
+
+**Wer was darf**, legt ein Administrator je Repository fest: ob Argus überhaupt schreiben darf,
+welche Branch-Namen es anlegen darf und welche Branches geschützt sind.
+
+![Git-Verwaltung: freigegebene Repositories mit Schreibrecht und Branch-Mustern](images/git-verwaltung.png)
+
+**Was das einer Firma bringt**
+
+- **Kein Risiko für laufende Systeme:** Argus ändert nie direkt einen Server, Switch oder eine
+  Cloud-Ressource. Es schlägt nur vor, Menschen entscheiden.
+- **Lückenlos nachvollziehbar:** Jeder Vorschlag ist ein normaler Merge Request in Git, jede
+  Aktion in Argus steht im signierten Auditprotokoll.
+- **Spart Expertenzeit:** Problem finden, beheben, Prüfungen laufen lassen und die Beschreibung
+  schreiben dauert rund eine Minute; die Fachkraft prüft nur noch.
+- **Gemessen, nicht versprochen:** In einem Test mit 30 absichtlich fehlerhaften Änderungen hat
+  Argus 24 Merge Requests angelegt und 53 % der Fehler behoben, ohne in 4 von 5 Fällen bereits
+  korrekten Code anzufassen (siehe [Gemessen](#gemessen)).
+
+**Nächster Schritt, Prüfen vor dem Merge (Phase 11):** Argus kann eine Änderung auch lesend gegen
+echte Lab- oder Testsysteme prüfen (`ansible --check`, `tofu plan`, Bicep what-if) und das Ergebnis
+an den Merge Request hängen. Läufe gegen Produktion brauchen die Freigabe einer zweiten Person.
+
 ## Wie Argus gewachsen ist
 
 Argus begann als lokaler Assistent mit Dokumentensuche, Werkzeugaufrufen und Webrecherche.
@@ -184,10 +251,6 @@ Seitdem ist Stufe für Stufe eine Plattform daraus geworden.
 | Tabelle auswerten in der Sandbox ohne Internet | Foto eines Typenschilds lesen |
 | ![Frage an ein gescanntes Prüfprotokoll ohne Textebene](images/scan-im-chat.png) | ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) |
 | Gescanntes Prüfprotokoll: Merkmale außerhalb der Toleranz | Monitor für Administratoren |
-| ![Freigabekarte vor dem Merge Request: Repository, Branch, geänderte Datei und Diff, Knöpfe Genehmigen und Ablehnen](images/git-freigabe-karte.png) | ![Nach der Freigabe: Prüfung mit ansible-lint, Branch und Merge Request angelegt](images/git-mr-ergebnis.png) |
-| Änderung an einer Ansible-Rolle: Freigabe mit Diff | Merge Request nach der Freigabe |
-| ![Git-Verwaltung: freigegebene Repositories mit Schreibrecht und Branch-Mustern](images/git-verwaltung.png) | |
-| Git-Verwaltung mit Schreibfreigabe je Repository | |
 
 *Die Aufnahmen zeigen Argus mit dem Modell Qwen3.6-35B-A3B. Dokumente, Firmen und Namen darin
 sind erfunden.*
