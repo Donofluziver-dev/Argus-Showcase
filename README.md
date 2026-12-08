@@ -243,7 +243,7 @@ foundation itself also grew piece by piece.
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP with OAuth |
 | Next: Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
-| After that | learning workflows modelled on the open Hermes Agent: skills from finished tasks, searchable memory, scheduled jobs, more channels (see [Where it is heading](#where-it-is-heading)) |
+| After that | memory, house rules, document tools and improvement suggestions with ideas from the open Hermes Agent, always approved by people (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
 
@@ -385,18 +385,28 @@ and the off switch without rebuilding model, UI or security model.
 - Read-only PowerShell against test systems, with the same check runners and approvals as Phase 11.
 - Convenience features in chat and administration.
 
-**After that: learning workflows**
+**After that: memory, house rules and documents**
 
-Modelled on the open Hermes Agent, Argus is meant to learn from its work without giving up
-control:
+Some ideas come from the open Hermes Agent. They are rewritten for Argus without copying code.
+Unlike there, Argus does not learn unsupervised: whatever stays permanently is approved by people.
 
-- **Skills from experience:** after a solved task Argus proposes a reusable workflow and improves
-  it over time. New or changed skills only apply after approval.
-- **Searchable memory:** find earlier conversations and results again, only within one's own
-  permissions.
-- **Scheduled jobs:** plan recurring reports and checks as normal jobs with audit.
-- **More channels:** besides the web interface and Telegram also Teams or e-mail, with the same
-  roles and blocks.
+- **Personal memory:** Argus remembers a person's role, responsibilities, way of working and
+  preferences, never content from documents, tickets or code. Everyone sees their memories in the
+  browser, can edit or delete them or switch memory off. Administrators cannot see other
+  people's memories.
+- **House rules per knowledge area:** short, curated rules such as "changes go to the CAB" that
+  Argus follows in every matching conversation. Argus may only suggest rules; a person with
+  curator rights adds them, with versions and audit.
+- **Creating documents:** PowerPoint, Word, Excel and PDF from fixed templates in the sandbox
+  without internet, with a list of sources, editable charts and the conversation's sensitivity
+  level in the document.
+- **Improvement suggestions:** thumbs up or down per answer and an anonymous monthly analysis,
+  only topics that concern several people. From this Argus suggests where a house rule, a skill
+  or a document is missing; the curator decides.
+- **Smaller building blocks:** checks required before a commit, undo per step in the work
+  sandbox, a task list, questions with buttons and a plan mode without write access.
+- **Later:** skill suggestions from successfully finished tasks (only after approval and
+  measurement) and Microsoft 365 over Graph and the ticket system as direct connections.
 
 **Scaling and operations**
 

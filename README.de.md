@@ -249,7 +249,7 @@ für Unternehmen. Auch die Grundlage ist erst nach und nach gewachsen.
 | Phase 11 | Prüf-Runner mit Leserechten: Ansible-Check, `tofu plan` und Bicep what-if, Vier-Augen-Freigabe für Produktion |
 | Phase 12 | IDE-Anbindung über MCP mit OAuth |
 | Als Nächstes: Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
-| Danach | lernende Abläufe nach dem Vorbild des offenen Hermes Agent: Skills aus erledigten Aufgaben, Suche im Gedächtnis, zeitgesteuerte Aufträge, weitere Kanäle (siehe [Wohin es geht](#wohin-es-geht)) |
+| Danach | Gedächtnis, Hausregeln, Dokumentwerkzeuge und Verbesserungsvorschläge mit Ideen aus dem offenen Hermes Agent, immer mit Freigabe durch Menschen (siehe [Wohin es geht](#wohin-es-geht)) |
 
 ## Bilder
 
@@ -393,19 +393,29 @@ Abschaltbarkeit, ohne dass Modell, Oberfläche oder Sicherheitsmodell neu gebaut
 - Lesendes PowerShell gegen Testsysteme, mit denselben Prüf-Runnern und Freigaben wie Phase 11.
 - Komfortfunktionen im Chat und in der Verwaltung.
 
-**Danach: lernende Abläufe**
+**Danach: Gedächtnis, Hausregeln und Dokumente**
 
-Nach dem Vorbild des offenen Hermes Agent soll Argus aus seiner Arbeit lernen, ohne die Kontrolle
-aus der Hand zu geben:
+Einige Ideen stammen aus dem offenen Hermes Agent. Sie werden für Argus neu geschrieben, ohne
+Code zu übernehmen. Anders als dort lernt Argus nicht unbeaufsichtigt: Was dauerhaft bleibt,
+geben Menschen frei.
 
-- **Skills aus Erfahrung:** Nach einer gelösten Aufgabe schlägt Argus einen wiederverwendbaren
-  Ablauf vor und verbessert ihn mit der Zeit. Neue oder geänderte Skills gelten erst nach Freigabe.
-- **Gedächtnis mit Suche:** frühere Gespräche und Ergebnisse gezielt wiederfinden, nur innerhalb
-  der eigenen Rechte.
-- **Zeitgesteuerte Aufträge:** wiederkehrende Berichte und Prüfungen planen, als normale Aufträge
-  mit Audit.
-- **Weitere Kanäle:** neben Weboberfläche und Telegram auch Teams oder E-Mail, mit denselben
-  Rollen und Sperren.
+- **Persönliches Gedächtnis:** Argus merkt sich Rolle, Zuständigkeiten, Arbeitsweise und
+  Vorlieben einer Person, nie Inhalte aus Dokumenten, Tickets oder Code. Jede Person sieht ihre
+  Erinnerungen im Browser, kann sie ändern, löschen oder das Gedächtnis ganz abschalten.
+  Administratoren sehen fremde Erinnerungen nicht.
+- **Hausregeln je Wissensbereich:** kurze, gepflegte Regeln wie „Changes gehen ins CAB“, die
+  Argus in jedem passenden Gespräch beachtet. Argus darf Regeln nur vorschlagen; eingetragen
+  werden sie von einer Person mit Kuratorrecht, mit Versionen und Audit.
+- **Dokumente erzeugen:** PowerPoint, Word, Excel und PDF aus festen Vorlagen in der Sandbox ohne
+  Internet, mit Quellenverzeichnis, bearbeitbaren Diagrammen und der Vertraulichkeitsstufe des
+  Gesprächs im Dokument.
+- **Verbesserungsvorschläge:** Daumen hoch oder runter je Antwort und eine anonyme Auswertung
+  im Monat, nur Themen, die mehrere Personen betreffen. Daraus schlägt Argus vor, wo eine
+  Hausregel, ein Skill oder ein Dokument fehlt; entscheiden tut der Kurator.
+- **Kleinere Bausteine:** Prüfpflicht vor dem Commit, Rückgängig je Schritt in der
+  Arbeits-Sandbox, Aufgabenliste, Rückfragen mit Knöpfen und ein Plan-Modus ohne Schreibrechte.
+- **Später:** Skill-Vorschläge aus erfolgreich erledigten Aufgaben (erst nach Freigabe und
+  Messung) sowie Microsoft 365 über Graph und das Ticketsystem als direkte Anbindung.
 
 **Skalierung und Betrieb**
 
