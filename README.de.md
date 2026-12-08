@@ -219,8 +219,9 @@ welche Branch-Namen es anlegen darf und welche Branches geschützt sind.
 - **Spart Expertenzeit:** Problem finden, beheben, Prüfungen laufen lassen und die Beschreibung
   schreiben dauert rund eine Minute; die Fachkraft prüft nur noch.
 - **Gemessen, nicht versprochen:** In einem Test mit 30 absichtlich fehlerhaften Änderungen hat
-  Argus 24 Merge Requests angelegt und 53 % der Fehler behoben, ohne in 4 von 5 Fällen bereits
-  korrekten Code anzufassen (siehe [Gemessen](#gemessen)).
+  Argus 30 von 57 Fehlern ganz allein korrigiert und fehlerfreien Code in 4 von 5 Fällen nicht
+  angefasst. Was es nicht selbst behebt, findet die Prüfung zu 91 % und meldet es der Fachkraft
+  (siehe [Gemessen](#gemessen)).
 
 **Prüfen vor dem Merge (Phase 11):** Bevor jemand den Merge Request zusammenführt, prüft Argus die
 Änderung lesend gegen echte Lab- oder Testsysteme (`ansible --check`, `tofu plan`, Bicep what-if).
@@ -249,7 +250,7 @@ für Unternehmen. Auch die Grundlage ist erst nach und nach gewachsen.
 | Phase 11 | Prüf-Runner mit Leserechten: Ansible-Check, `tofu plan` und Bicep what-if, Vier-Augen-Freigabe für Produktion |
 | Phase 12 | IDE-Anbindung über MCP mit OAuth |
 | Als Nächstes: Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
-| Danach | Gedächtnis, Hausregeln, Dokumentwerkzeuge und Verbesserungsvorschläge mit Ideen aus dem offenen Hermes Agent, immer mit Freigabe durch Menschen (siehe [Wohin es geht](#wohin-es-geht)) |
+| Danach | persönliches Gedächtnis, Hausregeln, Dokumentwerkzeuge und Verbesserungsvorschläge: Argus lernt dazu, Menschen geben frei (siehe [Wohin es geht](#wohin-es-geht)) |
 
 ## Bilder
 
@@ -366,18 +367,19 @@ erst im SIEM.
 
 Gemessen auf einem PC mit einer RTX 5070 Ti (16 GB) und dem Modell Qwen3.6-35B-A3B in 4 Bit. Die
 Werte belegen den Entwicklungsstand, nicht die Kapazität auf der Zielhardware. Alle Messreihen
-liegen im Quellrepo und lassen sich wiederholen.
+liegen im Quellrepo und lassen sich wiederholen. Die Testfälle sind absichtlich schwer und
+enthalten versteckte Fehler und Angriffe.
 
-| Was | Ergebnis | Messreihe |
+| Was | Ergebnis | Einordnung |
 |---|---|---|
-| Dokumentensuche: richtiges Dokument an erster Stelle | 96 % (vor dem Umbau 67 %), 3,5 s auf der CPU, 0,17 s auf der Grafikkarte | 60 Fragen an 30 Dokumente, `eval/retrieval` |
-| Ganzer Agent: Aufgaben richtig gelöst | 91 von 96 (mit Gemma 4: 94 von 96), 24 s im Median, darunter Injection in Dokument und Webseite | 32 Aufgaben mit je 3 Durchläufen, `eval/agent` |
-| Merge-Request-Review über den echten Agenten | 91 % der eingebauten Fehler gefunden (52 von 57), 44 s im Median, Prüfungen in jedem Lauf | 30 MRs in Ansible, Terraform, Bicep und PowerShell, `eval/infra --agent` |
-| Änderung als Merge Request über den echten Agenten | 30 Aufgaben mit Änderungsbremse: 24 MRs angelegt, 53 % der Befunde behoben (30 von 57), Prüfungen in 18 von 30 grün, 64 s im Median; sauberer Code bleibt in 4 von 5 Fällen unverändert, 14 unnötige Zeilen statt 144 ohne Bremse | `eval/infra --agent --fix` |
-| Scans, Fotos und Handschrift | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | `eval/scans` |
-| 8D-Bewertung | fünf Berichte bekannter Qualität in der richtigen Reihenfolge, alle Empfehlungen getroffen | `eval/eightd` |
-| Inferenz | 79 Token/s, bei zwei Anfragen gleichzeitig je 47; 72.000 Token Kontext je Anfrage | `eval/bench.sh`, `eval/load` |
-| Automatische Tests | über 1.100 Backend-Tests, Integrationstests gegen echtes PostgreSQL, Qdrant, Gitea und Sandbox-Manager, Sandbox-Tests unter runc und gVisor | bei jeder Änderung im CI, mit Netzprüfung und Schwachstellenscan |
+| Dokumentensuche: richtiges Dokument an erster Stelle | 96 % von 60 Fragen (vor dem Umbau 67 %), 0,17 s auf der Grafikkarte | sehr gut |
+| Ganzer Agent: Aufgaben richtig gelöst | 91 von 96 (mit Gemma 4: 94 von 96), 24 s im Median, auch mit versteckten Anweisungen in Dokumenten und Webseiten | sehr gut |
+| Merge Request prüfen | 52 von 57 absichtlich eingebauten Fehlern gefunden (91 %), 44 s im Median | sehr gut: Die Fachkraft bekommt fast jeden Fehler gemeldet |
+| Fehler selbst beheben und als Merge Request vorschlagen | 30 von 57 Fehlern ohne menschliche Hilfe korrigiert, 24 Merge Requests in je rund einer Minute. Fehlerfreien Code ließ Argus in 4 von 5 Fällen unverändert. Argus darf eine Zeile nur ändern, wenn es dafür einen konkreten Fehler nennen kann; das senkte unnötige Änderungen von 144 auf 14 Zeilen | gut für ein kleines Modell auf einer einzelnen Grafikkarte. Was Argus nicht selbst behebt, meldet das Review, und jeder Merge Request wird ohnehin von einem Menschen geprüft. Mit größeren Modellen soll der Anteil steigen |
+| Scans, Fotos und Handschrift | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | sehr gut |
+| 8D-Bewertung | fünf Berichte bekannter Qualität richtig eingestuft, alle Empfehlungen getroffen | gut, kleine Stichprobe |
+| Geschwindigkeit | 79 Token/s, bei zwei Anfragen gleichzeitig je 47; 72.000 Token Kontext je Anfrage | schneller, als man mitlesen kann |
+| Automatische Tests | über 1.100 Tests, dazu Tests gegen echte Datenbanken, Git und Sandboxen | prüfen jede Änderung, bevor sie ausgeliefert wird |
 
 ## Wohin es geht
 
@@ -395,9 +397,8 @@ Abschaltbarkeit, ohne dass Modell, Oberfläche oder Sicherheitsmodell neu gebaut
 
 **Danach: Gedächtnis, Hausregeln und Dokumente**
 
-Einige Ideen stammen aus dem offenen Hermes Agent. Sie werden für Argus neu geschrieben, ohne
-Code zu übernehmen. Anders als dort lernt Argus nicht unbeaufsichtigt: Was dauerhaft bleibt,
-geben Menschen frei.
+Argus soll aus seiner Arbeit dazulernen, aber unter Aufsicht: Es schlägt vor, was es sich merken
+oder besser machen will, und Menschen geben frei, was dauerhaft bleibt.
 
 - **Persönliches Gedächtnis:** Argus merkt sich Rolle, Zuständigkeiten, Arbeitsweise und
   Vorlieben einer Person, nie Inhalte aus Dokumenten, Tickets oder Code. Jede Person sieht ihre

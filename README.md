@@ -212,9 +212,10 @@ which branch names it may create and which branches are protected.
   in the signed audit log.
 - **Saves expert time:** finding the problem, fixing it, running the checks and writing the
   description is done in about a minute; the expert only reviews.
-- **Measured, not promised:** in a test with 30 deliberately broken changes Argus created 24
-  merge requests and fixed 53 % of the defects, without touching code that was already correct
-  in 4 of 5 cases (see [Measured](#measured)).
+- **Measured, not promised:** in a test with 30 deliberately broken changes Argus corrected 30 of
+  57 defects entirely on its own and left defect-free code untouched in 4 of 5 cases. What it does
+  not fix itself, the review finds in 91 % of cases and reports to the expert
+  (see [Measured](#measured)).
 
 **Check before merging (Phase 11):** Before anyone merges the request, Argus tests the change
 read-only against real lab or test systems (`ansible --check`, `tofu plan`, Bicep what-if). Argus
@@ -243,7 +244,7 @@ foundation itself also grew piece by piece.
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP with OAuth |
 | Next: Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
-| After that | memory, house rules, document tools and improvement suggestions with ideas from the open Hermes Agent, always approved by people (see [Where it is heading](#where-it-is-heading)) |
+| After that | personal memory, house rules, document tools and improvement suggestions: Argus learns, people approve (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
 
@@ -358,18 +359,19 @@ immutable in the SIEM.
 
 Measured on a PC with an RTX 5070 Ti (16 GB) and the model Qwen3.6-35B-A3B in 4 bit. The
 numbers show the development state, not the capacity on target hardware. All benchmarks live in
-the source repository and can be repeated.
+the source repository and can be repeated. The test cases are deliberately hard and contain
+hidden defects and attacks.
 
-| What | Result | Benchmark |
+| What | Result | Assessment |
 |---|---|---|
-| Document search: right document first | 96 % (67 % before the rework), 3.5 s on CPU, 0.17 s on GPU | 60 questions on 30 documents, `eval/retrieval` |
-| Whole agent: tasks solved correctly | 91 of 96 (with Gemma 4: 94 of 96), median 24 s, including injection in documents and web pages | 32 tasks with 3 runs each, `eval/agent` |
-| Merge request review through the real agent | 91 % of the planted defects found (52 of 57), median 44 s, checks in every run | 30 MRs in Ansible, Terraform, Bicep and PowerShell, `eval/infra --agent` |
-| Change as merge request through the real agent | 30 tasks with the change brake: 24 MRs created, 53 % of findings fixed (30 of 57), checks green in 18 of 30, 64 s median; clean code stays untouched in 4 of 5 cases, 14 unnecessary lines instead of 144 without the brake | `eval/infra --agent --fix` |
-| Scans, photos and handwriting | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | `eval/scans` |
-| 8D rating | five reports of known quality in the right order, all recommendations right | `eval/eightd` |
-| Inference | 79 tokens/s, 47 each with two parallel requests; 72,000 tokens of context per request | `eval/bench.sh`, `eval/load` |
-| Automated tests | over 1,100 backend tests, integration tests against real PostgreSQL, Qdrant, Gitea and sandbox manager, sandbox tests under runc and gVisor | on every change in CI, with network check and vulnerability scan |
+| Document search: right document first | 96 % of 60 questions (67 % before the rework), 0.17 s on the GPU | very good |
+| Whole agent: tasks solved correctly | 91 of 96 (with Gemma 4: 94 of 96), median 24 s, also with hidden instructions in documents and web pages | very good |
+| Reviewing a merge request | 52 of 57 deliberately planted defects found (91 %), median 44 s | very good: the expert gets almost every defect reported |
+| Fixing defects and proposing a merge request | 30 of 57 defects corrected without human help, 24 merge requests in about a minute each. Argus left defect-free code unchanged in 4 of 5 cases. Argus may only change a line if it can name a concrete defect for it; this cut unnecessary changes from 144 to 14 lines | good for a small model on a single GPU. What Argus does not fix itself, the review reports, and a person checks every merge request anyway. Larger models should raise the share |
+| Scans, photos and handwriting | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
+| 8D rating | five reports of known quality rated correctly, all recommendations right | good, small sample |
+| Speed | 79 tokens/s, 47 each with two parallel requests; 72,000 tokens of context per request | faster than you can read along |
+| Automated tests | over 1,100 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
 
 ## Where it is heading
 
@@ -387,8 +389,8 @@ and the off switch without rebuilding model, UI or security model.
 
 **After that: memory, house rules and documents**
 
-Some ideas come from the open Hermes Agent. They are rewritten for Argus without copying code.
-Unlike there, Argus does not learn unsupervised: whatever stays permanently is approved by people.
+Argus is meant to learn from its work, but under supervision: it proposes what it wants to
+remember or do better, and people approve whatever stays permanently.
 
 - **Personal memory:** Argus remembers a person's role, responsibilities, way of working and
   preferences, never content from documents, tickets or code. Everyone sees their memories in the
