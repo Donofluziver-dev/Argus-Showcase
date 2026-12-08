@@ -13,7 +13,7 @@ is only the user interface.
 ![Question to your own documents: search step, documents found with relevance, answer](images/chat-dokumente.png)
 
 **Contents:** [What Argus is](#what-argus-is) · [What it is for](#what-it-is-for) ·
-[What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [How Argus grew](#how-argus-grew) ·
+[What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [Example: check run](#example-argus-checks-a-change-against-real-servers-before-it-takes-effect) · [How Argus grew](#how-argus-grew) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) ·
 [How a task runs](#how-a-task-runs) · [Security](#security) · [Measured](#measured) ·
 [Where it is heading](#where-it-is-heading) · [Source code and license](#source-code-and-license)
@@ -217,11 +217,58 @@ which branch names it may create and which branches are protected.
   not fix itself, the review finds in 91 % of cases and reports to the expert
   (see [Measured](#measured)).
 
-**Check before merging (Phase 11):** Before anyone merges the request, Argus tests the change
-read-only against real lab or test systems (`ansible --check`, `tofu plan`, Bicep what-if). Argus
-itself writes the result onto the confirmation card and into the merge request, not the language
-model, so a glossed-over summary stands out at once. Runs against production need approval by a
-second person, and Argus cannot roll anything out.
+## Example: Argus checks a change against real servers before it takes effect
+
+A change can look right in the file and still do something unexpected on the server. That is
+what the **check run** is for: Argus asks the real servers what the change *would* change there,
+without changing anything. For Ansible that is check mode, for OpenTofu `plan`, for Azure
+what-if. The example below is a real run against test servers: one time server is to be
+replaced by a new one.
+
+**1. Administration decides where Argus may look.** For each environment an administrator enters
+which repository, which network, which credentials (read-only) and whether it is a test area
+(lab) or production. Nothing else is reachable for Argus, also technically: the check
+containers run in their own networks that lead only to these servers.
+
+![Target environments in the admin panel: a lab and a production site with repository, network and access type](images/pruef-ziele.png)
+
+**2. Check run in the lab.** The developer asks in the chat: *"Replace time server ntp2 with ntp3
+and check it against the lab."* Argus changes the file in its sealed copy, checks offline that
+the run really only reads, and shows a card with the change. Only after *Approve* does it ask the
+lab servers.
+
+![Confirmation card for the check run against the lab: target, playbook, pre-check passed and the change](images/pruef-lab-karte.png)
+
+**3. The result is on the merge request.** Both lab servers report: this line would change,
+nothing else, no errors. When Argus then proposes the merge request, it writes this result onto
+the card itself. It comes from the check run, not from the language model's summary, so a failed
+run cannot appear as a success.
+
+![Merge request card with the change and the real check run result: 2 hosts, 2 with changes, 0 errors](images/pruef-mr-karte.png)
+
+**4. Production only with a second person.** For the check run against the production servers
+Argus shows the same card, noting that a second person has to agree. The request appears under
+*Approvals*. Anyone with that permission may approve it, except the person who asked. The
+approval expires after 24 hours.
+
+![Check run against production: card noting the approval by a second person](images/pruef-prod-karte.png)
+
+![Approvals page: open request with approve and reject, below the last decision with its result](images/pruef-freigabe.png)
+
+**5. The result goes to the colleagues who decide.** On request Argus posts the result of the
+production check run as a comment on the merge request, again only after confirmation. Whoever
+reviews the merge request sees in black and white what the change will do on the real servers.
+Rolling out is still done by the existing pipeline, not by Argus.
+
+![Confirmation card for the merge request comment with the production check run result](images/pruef-kommentar.png)
+
+**What this brings**
+
+- **Find surprises before rollout:** you see per server what would change before it changes.
+- **No access to change anything:** Argus only uses read-only accounts. An offline pre-check stops
+  anything that could still change something in check mode.
+- **Four eyes for production:** nobody approves their own request, and every step is in the
+  audit log.
 
 ## How Argus grew
 

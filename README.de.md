@@ -14,6 +14,7 @@ keinen Zugang zum Internet und ist austauschbar. Der Chat im Browser ist nur die
 
 **Inhalt:** [Was Argus ist](#was-argus-ist) · [Wofür](#wofür) · [Was Argus kann](#was-argus-kann) ·
 [Beispiel: Git](#beispiel-argus-korrigiert-eine-netzwerk-konfiguration) ·
+[Beispiel: Prüflauf](#beispiel-argus-prüft-eine-änderung-an-echten-servern-bevor-sie-gilt) ·
 [Wie Argus gewachsen ist](#wie-argus-gewachsen-ist) · [Bilder](#bilder) ·
 [Architektur](#architektur) · [Wie eine Aufgabe läuft](#wie-eine-aufgabe-läuft) ·
 [Sicherheit](#sicherheit) · [Gemessen](#gemessen) · [Wohin es geht](#wohin-es-geht) ·
@@ -223,11 +224,59 @@ welche Branch-Namen es anlegen darf und welche Branches geschützt sind.
   angefasst. Was es nicht selbst behebt, findet die Prüfung zu 91 % und meldet es der Fachkraft
   (siehe [Gemessen](#gemessen)).
 
-**Prüfen vor dem Merge (Phase 11):** Bevor jemand den Merge Request zusammenführt, prüft Argus die
-Änderung lesend gegen echte Lab- oder Testsysteme (`ansible --check`, `tofu plan`, Bicep what-if).
-Das Ergebnis schreibt Argus selbst auf die Bestätigungskarte und in den Merge Request, nicht das
-Sprachmodell; eine geschönte Zusammenfassung fällt so sofort auf. Läufe gegen Produktion brauchen
-die Freigabe einer zweiten Person, und ausrollen kann Argus dabei nichts.
+## Beispiel: Argus prüft eine Änderung an echten Servern, bevor sie gilt
+
+Eine Änderung kann in der Datei richtig aussehen und auf dem Server trotzdem etwas anderes
+bewirken als gedacht. Deshalb gibt es den **Prüflauf**: Argus fragt die echten Server, was die
+Änderung bei ihnen verändern *würde*, ohne etwas zu verändern. Bei Ansible heißt das Check-Modus,
+bei OpenTofu `plan`, bei Azure what-if. Das Beispiel unten ist ein echter Lauf gegen Testserver:
+Ein Zeitserver soll durch einen neuen ersetzt werden.
+
+**1. Die Verwaltung legt fest, wohin Argus schauen darf.** Für jede Umgebung trägt eine
+Administratorin ein: welches Repository, welches Netz, welche Zugangsdaten (nur mit Leserecht)
+und ob es ein Testbereich (Lab) oder Produktion ist. Alles andere ist für Argus nicht erreichbar,
+auch technisch nicht: Die Prüfcontainer laufen in eigenen Netzen, die nur zu diesen Servern führen.
+
+![Zielumgebungen in der Verwaltung: ein Lab- und ein Produktivstandort mit Repository, Netz und Zugangsart](images/pruef-ziele.png)
+
+**2. Prüflauf im Lab.** Die Entwicklerin bittet im Chat: *"Ersetze den Zeitserver ntp2 durch
+ntp3 und prüfe das gegen das Lab."* Argus ändert die Datei in seiner abgeschotteten Kopie, prüft
+offline, ob der Lauf wirklich nur liest, und zeigt eine Karte mit der Änderung. Erst nach
+*Genehmigen* fragt es die Lab-Server.
+
+![Bestätigungskarte für den Prüflauf gegen das Lab: Ziel, Playbook, Vorprüfung bestanden und die Änderung](images/pruef-lab-karte.png)
+
+**3. Das Ergebnis steht auf dem Merge Request.** Beide Lab-Server melden: Diese Zeile würde sich
+ändern, sonst nichts, keine Fehler. Wenn Argus danach den Merge Request vorschlägt, schreibt es
+dieses Ergebnis selbst auf die Karte. Es stammt aus dem Prüflauf, nicht aus der Zusammenfassung
+des Sprachmodells. Ein fehlgeschlagener Lauf kann so nicht als Erfolg erscheinen.
+
+![Merge-Request-Karte mit der Änderung und dem echten Ergebnis des Prüflaufs: 2 Hosts, 2 mit Änderungen, 0 Fehler](images/pruef-mr-karte.png)
+
+**4. Produktion nur mit zweiter Person.** Für den Prüflauf gegen die Produktivserver zeigt Argus
+dieselbe Karte, mit dem Hinweis, dass ein zweiter Mensch zustimmen muss. Der Antrag landet unter
+*Freigaben*. Freigeben darf jeder mit dieser Berechtigung, nur nicht die Person, die ihn gestellt
+hat. Die Freigabe verfällt nach 24 Stunden.
+
+![Prüflauf gegen Produktion: Karte mit Hinweis auf die Freigabe durch eine zweite Person](images/pruef-prod-karte.png)
+
+![Seite Freigaben: offener Antrag mit Freigeben und Ablehnen, darunter die letzte Entscheidung mit Ergebnis](images/pruef-freigabe.png)
+
+**5. Das Ergebnis geht an die Kolleginnen, die entscheiden.** Auf Wunsch schreibt Argus das
+Ergebnis des Produktiv-Prüflaufs als Kommentar an den Merge Request, wieder erst nach
+Bestätigung. Wer den Merge Request prüft, sieht damit schwarz auf weiß, was die Änderung auf den
+echten Servern bewirken wird. Ausrollen tut weiterhin die bestehende Pipeline, nicht Argus.
+
+![Bestätigungskarte für den Kommentar am Merge Request mit dem Ergebnis des Produktiv-Prüflaufs](images/pruef-kommentar.png)
+
+**Was das bringt**
+
+- **Überraschungen vor dem Ausrollen finden:** Man sieht pro Server, was sich ändern würde, bevor
+  es sich ändert.
+- **Kein Zugriff zum Ändern:** Argus nutzt nur Konten mit Leserecht. Eine Vorprüfung ohne Netz
+  stoppt alles, was im Check-Modus doch etwas verändern könnte.
+- **Vier Augen für Produktion:** Niemand gibt seinen eigenen Antrag frei, und jeder Schritt steht
+  im Auditprotokoll.
 
 ## Wie Argus gewachsen ist
 
