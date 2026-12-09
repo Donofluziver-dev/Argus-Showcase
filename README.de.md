@@ -122,10 +122,11 @@ lehnt Argus ab: Dieses Gespräch hat Firmendaten gelesen, also geht aus ihm nich
   lokale Befehle, Provider außerhalb des Spiegels). Gegen Produktion erst nach Freigabe durch eine
   zweite Person; den eigenen Antrag gibt niemand selbst frei. Das Ergebnis geht in den Chat und an
   den Merge Request. Ausrollen bleibt Sache der bestehenden Pipeline.
-- **IDE-Anbindung über MCP:** VS Code und Visual Studio nutzen Wissenssuche, Review, Lint,
-  Merge Request und Ansible-Check im Agent-Modus über den MCP-Endpunkt von Argus, angemeldet
-  über OAuth mit denselben Rollen wie im Browser. Bestätigungen erscheinen im Argus-Webinterface,
-  damit sich kein IDE-Agent selbst freigibt.
+- **IDE-Anbindung über MCP:** Codex und Claude Code, in VS Code oder im Terminal, nutzen
+  Wissenssuche, Fragen mit Quellen, Review, Dateiprüfung, Merge Requests und Prüfläufe über den
+  MCP-Endpunkt von Argus, angemeldet über OAuth mit denselben Rollen wie im Browser.
+  Bestätigungen erscheinen im Argus-Webinterface, damit sich kein IDE-Agent selbst freigibt. Auf
+  Wunsch arbeitet der Assistent mit dem lokalen Argus-Modell.
 
 ### Plattform
 
@@ -278,6 +279,53 @@ echten Servern bewirken wird. Ausrollen tut weiterhin die bestehende Pipeline, n
 - **Vier Augen für Produktion:** Niemand gibt seinen eigenen Antrag frei, und jeder Schritt steht
   im Auditprotokoll.
 
+## Beispiel: Entwickler nutzen Argus aus ihrem Programmier-Assistenten
+
+Viele Entwickler schreiben Code zusammen mit einem KI-Assistenten wie Codex oder Claude Code, in
+VS Code oder im Terminal. Von sich aus wissen diese Assistenten nichts über die Firma: nicht ihre
+Dokumente, nicht ihre Repositories, nicht ihre Server. Argus verbindet sie damit, aber nur mit
+dem, was die Person sehen darf, und alles, was etwas verändert, gibt ein Mensch in Argus frei.
+
+**1. Einmal anmelden.** Der Assistent bittet um Zugriff. Im Browser öffnet sich eine Seite von
+Argus, die genau zeigt, welches Werkzeug fragt, für welches Konto und wofür: lesen, Änderungen
+vorschlagen, Prüfläufe anfordern. Erst nach *Zulassen* steht die Verbindung. Jede Person kann sie
+jederzeit wieder trennen.
+
+![Zustimmungsseite: Eine IDE bittet um Zugriff auf ein Argus-Konto und nennt die Berechtigungen](images/ide-zustimmung.png)
+
+**2. Der Assistent bekommt zwölf Argus-Werkzeuge.** In VS Code erscheint Argus als verbundener
+Server: Wissensbasis durchsuchen, mit Quellen fragen, Repositories auflisten, Merge Request
+prüfen, Dateien prüfen, Änderung vorschlagen, Prüflauf anfordern. Werkzeuge, die nur lesen, sind
+als solche markiert.
+
+![Claude Code in VS Code: Argus verbunden mit zwölf Werkzeugen](images/ide-vscode-werkzeuge.png)
+
+**3. Fragen und prüfen.** Der Entwickler fragt im Editor, etwa *„Wann ist das Wartungsfenster im
+Lab?“* oder *„Prüf meine Änderung am Playbook“*. Argus antwortet aus der Wissensbasis mit Quellen
+und prüft in seiner abgeschotteten Sandbox, mit denselben Rechten wie im Browser. Repositories und
+Dokumente über der Einstufung *intern* bleiben verborgen, weil diese Assistenten mit
+Cloud-Modellen arbeiten.
+
+**4. Änderungen nur mit Freigabe im Browser.** Schlägt der Assistent einen Merge Request, einen
+Kommentar oder einen Prüflauf vor, passiert noch nichts. Die Anfrage erscheint in der Glocke von
+Argus; erst *Genehmigen* dort startet sie. Der Assistent kann seine Anfrage nicht selbst
+freigeben, und für die Produktion muss weiterhin eine zweite Person zustimmen.
+
+![Die Glocke zeigt zwei offene Freigaben aus der IDE neben dem IDE-Chat](images/ide-glocke.png)
+
+**5. Auf Wunsch: das eigene Modell der Firma.** Statt eines Cloud-Modells kann der Assistent auch
+mit dem lokalen Modell von Argus arbeiten. Dann bleibt auch das Gespräch mit dem Assistenten in
+der Firma.
+
+**Was das bringt**
+
+- **Firmenwissen im Editor:** Antworten mit Quellen aus den eigenen Dokumenten, genau dort, wo der
+  Code entsteht.
+- **Dieselben Regeln wie im Browser:** dasselbe Konto, dieselben Rollen, dieselben Grenzen; jeder
+  Aufruf steht im Audit-Protokoll.
+- **Menschen entscheiden:** Änderungen passieren erst nach einem Klick in Argus, nie durch den
+  Assistenten allein.
+
 ## Wie Argus gewachsen ist
 
 Am Anfang stand eine fertige Lösung, bei der jede Anfrage von Hand als Agenten-Aufruf markiert
@@ -297,7 +345,7 @@ für Unternehmen. Auch die Grundlage ist erst nach und nach gewachsen.
 | Phase 9 | Gitea-Anbindung, Arbeits-Sandbox je Chat, Werkzeugketten für IaC, Wissensbereich Infra/Netzwerk, Merge-Request-Review |
 | Phase 10 | Git schreiben: Branch, Commit und Merge Request nach Bestätigung |
 | Phase 11 | Prüf-Runner mit Leserechten: Ansible-Check, `tofu plan` und Bicep what-if, Vier-Augen-Freigabe für Produktion |
-| Phase 12 | IDE-Anbindung über MCP mit OAuth |
+| Phase 12 | IDE-Anbindung über MCP für Codex und Claude Code: Anmeldung mit OAuth, Freigabe im Browser, lokales Argus-Modell für die IDE |
 | Als Nächstes: Phase 13 | mehrere Modelle, Skalierung, Virenscan, Purview, lesendes PowerShell gegen Testsysteme, Komfortfunktionen |
 | Danach | persönliches Gedächtnis, Hausregeln, Dokumentwerkzeuge und Verbesserungsvorschläge: Argus lernt dazu, Menschen geben frei (siehe [Wohin es geht](#wohin-es-geht)) |
 
@@ -327,7 +375,7 @@ Fähigkeiten entstehen als Werkzeug, Modul oder Auftragsart, nicht durch neues T
 flowchart LR
   subgraph Clients
     WEB["Browser"]
-    IDE["VS Code · Visual Studio<br/>über MCP"]
+    IDE["Codex · Claude Code<br/>VS Code oder Terminal, über MCP"]
   end
   subgraph Argus["Argus, ein Docker-Stapel"]
     CAD["caddy<br/>TLS, Ports 80/443"]

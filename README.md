@@ -118,10 +118,11 @@ company data, so nothing leaves it any more.
   local commands, providers outside the mirror). Against production only after approval by a
   second person; nobody approves their own request. The result goes to the chat and to the merge
   request. Rollout stays with the existing pipeline.
-- **IDE integration over MCP:** VS Code and Visual Studio use knowledge search, review, lint,
-  merge request and Ansible check in agent mode through Argus's MCP endpoint, signed in via OAuth
-  with the same roles as in the browser. Confirmations appear in the Argus web UI so no IDE agent
-  can approve itself.
+- **IDE integration over MCP:** Codex and Claude Code, in VS Code or in the terminal, use
+  knowledge search, questions with sources, review, file checks, merge requests and check runs
+  through Argus's MCP endpoint, signed in via OAuth with the same roles as in the browser.
+  Confirmations appear in the Argus web UI so no IDE agent can approve itself. Optionally the
+  assistant runs on the local Argus model.
 
 ### Platform
 
@@ -270,6 +271,49 @@ Rolling out is still done by the existing pipeline, not by Argus.
 - **Four eyes for production:** nobody approves their own request, and every step is in the
   audit log.
 
+## Example: developers use Argus from their coding assistant
+
+Many developers write code together with an AI assistant such as Codex or Claude Code, in VS Code
+or in the terminal. On their own these assistants know nothing about the company: not its
+documents, not its repositories, not its servers. Argus connects them, but only to what the person
+is allowed to see, and anything that changes something is approved in Argus by a human.
+
+**1. Sign in once.** The assistant asks for access. The browser opens a page from Argus that
+shows exactly which tool asks, for which account and for what: read, propose changes, request
+check runs. Only after *Allow* is the connection there. Each person can disconnect it at any time.
+
+![Consent page: an IDE asks for access to an Argus account and lists the requested permissions](images/ide-zustimmung.png)
+
+**2. The assistant gets twelve Argus tools.** In VS Code Argus shows up as a connected server: search
+the knowledge base, ask with sources, list repositories, review a merge request, check files,
+propose a change, request a check run. Read-only tools are marked as such.
+
+![Claude Code in VS Code: Argus connected with twelve tools](images/ide-vscode-werkzeuge.png)
+
+**3. Asking and checking.** The developer asks in the editor, for example *"When is the maintenance
+window in the lab?"* or *"Check my playbook change"*. Argus answers from the knowledge base with
+sources and runs the checks in its sealed sandbox, with the same permissions as in the browser.
+Repositories and documents above the classification *internal* stay hidden, because these
+assistants run on cloud models.
+
+**4. Changes only with approval in the browser.** When the assistant proposes a merge request, a
+comment or a check run, nothing happens yet. The request appears in the Argus bell; only
+*Approve* there starts it. The assistant cannot approve its own request, and for production a
+second person still has to agree.
+
+![The bell shows two open approvals from the IDE next to the IDE chat](images/ide-glocke.png)
+
+**5. Optional: the company's own model.** Instead of a cloud model the assistant can also run on
+the local model of Argus. Then the conversation with the assistant stays inside the company too.
+
+**What this brings**
+
+- **Company knowledge in the editor:** answers with sources from the company's own documents,
+  right where the code is written.
+- **Same rules as in the browser:** same account, same roles, same limits; every call is in the
+  audit log.
+- **People decide:** changes only happen after a click in Argus, never by the assistant alone.
+
 ## How Argus grew
 
 It started with an off-the-shelf tool where every request had to be marked by hand as an agent
@@ -289,7 +333,7 @@ foundation itself also grew piece by piece.
 | Phase 9 | Gitea integration, work sandbox per chat, IaC tool chains, infra/network knowledge area, merge request review |
 | Phase 10 | writing to Git: branch, commit and merge request after confirmation |
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
-| Phase 12 | IDE integration over MCP with OAuth |
+| Phase 12 | IDE integration over MCP for Codex and Claude Code: sign-in with OAuth, approval in the browser, local Argus model for the IDE |
 | Next: Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
 | After that | personal memory, house rules, document tools and improvement suggestions: Argus learns, people approve (see [Where it is heading](#where-it-is-heading)) |
 
@@ -319,7 +363,7 @@ arrive as a tool, module or job type, not through new training.
 flowchart LR
   subgraph Clients
     WEB["Browser"]
-    IDE["VS Code · Visual Studio<br/>via MCP"]
+    IDE["Codex · Claude Code<br/>VS Code or terminal, via MCP"]
   end
   subgraph Argus["Argus, one Docker stack"]
     CAD["caddy<br/>TLS, ports 80/443"]
