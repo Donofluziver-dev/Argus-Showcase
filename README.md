@@ -215,7 +215,7 @@ which branch names it may create and which branches are protected.
   description is done in about a minute; the expert only reviews.
 - **Measured, not promised:** in a test with 30 deliberately broken changes Argus corrected 30 of
   57 defects entirely on its own and left defect-free code untouched in 4 of 5 cases. What it does
-  not fix itself, the review finds in 91 % of cases and reports to the expert
+  not fix itself, the review finds in 96 % of cases and reports to the expert
   (see [Measured](#measured)).
 
 ## Example: Argus checks a change against real servers before it takes effect
@@ -448,7 +448,9 @@ immutable in the SIEM.
 
 ## Measured
 
-Measured on a PC with an RTX 5070 Ti (16 GB) and the model Qwen3.6-35B-A3B in 4 bit. The
+Measured on a PC with an RTX 5070 Ti (16 GB), a graphics card from the consumer market, and the
+language model Qwen4-35B-A3B. Argus has used it since December 2026; its predecessor was
+Qwen3.6-35B-A3B. Rows marked * were still measured with the predecessor. The
 numbers show the development state, not the capacity on target hardware. All benchmarks live in
 the source repository and can be repeated. The test cases are deliberately hard and contain
 hidden defects and attacks.
@@ -456,13 +458,18 @@ hidden defects and attacks.
 | What | Result | Assessment |
 |---|---|---|
 | Document search: right document first | 96 % of 60 questions (67 % before the rework), 0.17 s on the GPU | very good |
-| Whole agent: tasks solved correctly | 91 of 96 (with Gemma 4: 94 of 96), median 24 s, also with hidden instructions in documents and web pages | very good |
-| Reviewing a merge request | 52 of 57 deliberately planted defects found (91 %), median 44 s | very good: the expert gets almost every defect reported |
-| Fixing defects and proposing a merge request | 30 of 57 defects corrected without human help, 24 merge requests in about a minute each. Argus left defect-free code unchanged in 4 of 5 cases. Argus may only change a line if it can name a concrete defect for it; this cut unnecessary changes from 144 to 14 lines | good for a small model on a single GPU. What Argus does not fix itself, the review reports, and a person checks every merge request anyway. Larger models should raise the share |
-| Scans, photos and handwriting | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
-| 8D rating | five reports of known quality rated correctly, all recommendations right | good, small sample |
-| Speed | 79 tokens/s, 47 each with two parallel requests; 72,000 tokens of context per request | faster than you can read along |
+| Whole agent: tasks solved correctly | 95 of 96 (predecessor: 91), median 46 s, also with hidden instructions in documents and web pages | very good: only one task wrong, but answers take longer (predecessor: 24 s) |
+| Reviewing a merge request | 55 of 57 deliberately planted defects found (96 %; predecessor: 52), median 52 s | very good: the expert gets almost every defect reported |
+| Fixing defects and proposing a merge request * | 30 of 57 defects corrected without human help, 24 merge requests in about a minute each. Argus left defect-free code unchanged in 4 of 5 cases. Argus may only change a line if it can name a concrete defect for it; this cut unnecessary changes from 144 to 14 lines | good for a small model on a single GPU. What Argus does not fix itself, the review reports, and a person checks every merge request anyway. Larger models should raise the share |
+| Scans, photos and handwriting * | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
+| 8D rating * | five reports of known quality rated correctly, all recommendations right | good, small sample |
+| Speed | 81 to 84 tokens/s (a token is roughly part of a word) | faster than you can read along |
+| Text one request can hold | 100,000 tokens, previously 72,000 | well over a hundred pages at once |
 | Automated tests | over 1,100 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
+
+**What the new language model brought:** it solves more tasks correctly, finds more defects and can
+read more text at once. The price: on this graphics card it reads long documents more slowly. The
+switch was a setting; accounts, permissions and data stayed as they were.
 
 ## Where it is heading
 

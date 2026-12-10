@@ -222,7 +222,7 @@ welche Branch-Namen es anlegen darf und welche Branches geschützt sind.
   schreiben dauert rund eine Minute; die Fachkraft prüft nur noch.
 - **Gemessen, nicht versprochen:** In einem Test mit 30 absichtlich fehlerhaften Änderungen hat
   Argus 30 von 57 Fehlern ganz allein korrigiert und fehlerfreien Code in 4 von 5 Fällen nicht
-  angefasst. Was es nicht selbst behebt, findet die Prüfung zu 91 % und meldet es der Fachkraft
+  angefasst. Was es nicht selbst behebt, findet die Prüfung zu 96 % und meldet es der Fachkraft
   (siehe [Gemessen](#gemessen)).
 
 ## Beispiel: Argus prüft eine Änderung an echten Servern, bevor sie gilt
@@ -462,7 +462,9 @@ erst im SIEM.
 
 ## Gemessen
 
-Gemessen auf einem PC mit einer RTX 5070 Ti (16 GB) und dem Modell Qwen3.6-35B-A3B in 4 Bit. Die
+Gemessen auf einem PC mit einer RTX 5070 Ti (16 GB), also einer Grafikkarte aus dem Handel, und dem
+Sprachmodell Qwen4-35B-A3B. Argus nutzt es seit Dezember 2026; der Vorgänger war Qwen3.6-35B-A3B.
+Zeilen mit * sind noch mit dem Vorgänger gemessen. Die
 Werte belegen den Entwicklungsstand, nicht die Kapazität auf der Zielhardware. Alle Messreihen
 liegen im Quellrepo und lassen sich wiederholen. Die Testfälle sind absichtlich schwer und
 enthalten versteckte Fehler und Angriffe.
@@ -470,13 +472,18 @@ enthalten versteckte Fehler und Angriffe.
 | Was | Ergebnis | Einordnung |
 |---|---|---|
 | Dokumentensuche: richtiges Dokument an erster Stelle | 96 % von 60 Fragen (vor dem Umbau 67 %), 0,17 s auf der Grafikkarte | sehr gut |
-| Ganzer Agent: Aufgaben richtig gelöst | 91 von 96 (mit Gemma 4: 94 von 96), 24 s im Median, auch mit versteckten Anweisungen in Dokumenten und Webseiten | sehr gut |
-| Merge Request prüfen | 52 von 57 absichtlich eingebauten Fehlern gefunden (91 %), 44 s im Median | sehr gut: Die Fachkraft bekommt fast jeden Fehler gemeldet |
-| Fehler selbst beheben und als Merge Request vorschlagen | 30 von 57 Fehlern ohne menschliche Hilfe korrigiert, 24 Merge Requests in je rund einer Minute. Fehlerfreien Code ließ Argus in 4 von 5 Fällen unverändert. Argus darf eine Zeile nur ändern, wenn es dafür einen konkreten Fehler nennen kann; das senkte unnötige Änderungen von 144 auf 14 Zeilen | gut für ein kleines Modell auf einer einzelnen Grafikkarte. Was Argus nicht selbst behebt, meldet das Review, und jeder Merge Request wird ohnehin von einem Menschen geprüft. Mit größeren Modellen soll der Anteil steigen |
-| Scans, Fotos und Handschrift | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | sehr gut |
-| 8D-Bewertung | fünf Berichte bekannter Qualität richtig eingestuft, alle Empfehlungen getroffen | gut, kleine Stichprobe |
-| Geschwindigkeit | 79 Token/s, bei zwei Anfragen gleichzeitig je 47; 72.000 Token Kontext je Anfrage | schneller, als man mitlesen kann |
+| Ganzer Agent: Aufgaben richtig gelöst | 95 von 96 (Vorgänger: 91), 46 s im Median, auch mit versteckten Anweisungen in Dokumenten und Webseiten | sehr gut: nur noch eine Aufgabe falsch, dafür wartet man länger auf die Antwort (Vorgänger: 24 s) |
+| Merge Request prüfen | 55 von 57 absichtlich eingebauten Fehlern gefunden (96 %; Vorgänger: 52), 52 s im Median | sehr gut: Die Fachkraft bekommt fast jeden Fehler gemeldet |
+| Fehler selbst beheben und als Merge Request vorschlagen * | 30 von 57 Fehlern ohne menschliche Hilfe korrigiert, 24 Merge Requests in je rund einer Minute. Fehlerfreien Code ließ Argus in 4 von 5 Fällen unverändert. Argus darf eine Zeile nur ändern, wenn es dafür einen konkreten Fehler nennen kann; das senkte unnötige Änderungen von 144 auf 14 Zeilen | gut für ein kleines Modell auf einer einzelnen Grafikkarte. Was Argus nicht selbst behebt, meldet das Review, und jeder Merge Request wird ohnehin von einem Menschen geprüft. Mit größeren Modellen soll der Anteil steigen |
+| Scans, Fotos und Handschrift * | 111 von 111 Prüfungen auf 11 Testseiten; Ziffernfehler erst unter 150 dpi oder bei 4 pt Schrift | sehr gut |
+| 8D-Bewertung * | fünf Berichte bekannter Qualität richtig eingestuft, alle Empfehlungen getroffen | gut, kleine Stichprobe |
+| Geschwindigkeit | 81 bis 84 Token/s (ein Token ist etwa ein Wortteil) | schneller, als man mitlesen kann |
+| Text, den eine Anfrage fassen kann | 100.000 Token, vorher 72.000 | deutlich über hundert Seiten auf einmal |
 | Automatische Tests | über 1.100 Tests, dazu Tests gegen echte Datenbanken, Git und Sandboxen | prüfen jede Änderung, bevor sie ausgeliefert wird |
+
+**Was das neue Sprachmodell gebracht hat:** Es löst mehr Aufgaben richtig, findet mehr Fehler und
+kann mehr Text auf einmal lesen. Der Preis: Lange Dokumente liest es auf dieser Grafikkarte
+langsamer ein. Der Wechsel war eine Einstellung; Konten, Rechte und Daten blieben unverändert.
 
 ## Wohin es geht
 
