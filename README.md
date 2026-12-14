@@ -11,7 +11,7 @@ send out, and logs it. The company decides which model answers: Claude by Anthro
 API or a local model where nothing leaves the building. The browser chat is only the user
 interface.
 
-![Question to your own documents: search step, documents found with relevance, answer](images/chat-dokumente.png)
+![Merge request card with the change and the real result of the check run against the lab servers](images/pruef-mr-karte.png)
 
 **Contents:** [What Argus is](#what-argus-is) · [What it is for](#what-it-is-for) ·
 [What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [Example: check run](#example-argus-checks-a-change-against-real-servers-before-it-takes-effect) ·
@@ -376,8 +376,8 @@ foundation itself also grew piece by piece.
 | Web research with sources in a separate conversation | Analysing a table in the sandbox without internet |
 | ![A photo in the chat: Argus reads a motor's rating plate](images/bild-im-chat.png) | ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) |
 | Reading a photo of a rating plate | Scanned report without a text layer: values out of tolerance |
-| ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) | |
-| Admin monitor | |
+| ![Question to your own documents: search step, documents found with relevance, answer](images/chat-dokumente.png) | ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) |
+| Question to your own documents with sources | Admin monitor |
 
 *The screenshots show Argus with the local model Qwen3.6-35B-A3B. Documents, companies and names in
 them are made up. The UI is shown in German; it also runs in English.*

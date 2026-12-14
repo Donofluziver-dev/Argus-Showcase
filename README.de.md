@@ -12,7 +12,7 @@ antwortet, entscheidet das Unternehmen: Claude von Anthropic über die API oder 
 Modell, bei dem nichts das Haus verlässt. Der Chat im Browser ist
 nur die Bedienoberfläche.
 
-![Frage an die eigenen Dokumente: Suchschritt, gefundene Dokumente mit Relevanz, Antwort](images/chat-dokumente.png)
+![Merge-Request-Karte mit der Änderung und dem echten Ergebnis des Prüflaufs gegen die Lab-Server](images/pruef-mr-karte.png)
 
 **Inhalt:** [Was Argus ist](#was-argus-ist) · [Wofür](#wofür) · [Was Argus kann](#was-argus-kann) ·
 [Beispiel: Git](#beispiel-argus-korrigiert-eine-netzwerk-konfiguration) ·
@@ -391,8 +391,8 @@ für Unternehmen. Auch die Grundlage ist erst nach und nach gewachsen.
 | Web-Recherche mit Quellen in einem eigenen Gespräch | Tabelle auswerten in der Sandbox ohne Internet |
 | ![Ein Foto im Chat: Argus liest das Typenschild eines Motors](images/bild-im-chat.png) | ![Frage an ein gescanntes Prüfprotokoll ohne Textebene](images/scan-im-chat.png) |
 | Foto eines Typenschilds lesen | Gescanntes Protokoll ohne Textebene: Werte außerhalb der Toleranz |
-| ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) | |
-| Monitor für Administratoren | |
+| ![Frage an die eigenen Dokumente: Suchschritt, gefundene Dokumente mit Relevanz, Antwort](images/chat-dokumente.png) | ![Monitor für Administratoren: Durchsatz, Auslastung, Werkzeugaufrufe, Auditprotokoll](images/monitor.png) |
+| Frage an die eigenen Dokumente mit Quellen | Monitor für Administratoren |
 
 *Die Aufnahmen zeigen Argus mit dem lokalen Modell Qwen3.6-35B-A3B. Dokumente, Firmen und Namen
 darin sind erfunden.*
