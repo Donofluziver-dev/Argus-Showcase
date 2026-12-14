@@ -2,18 +2,20 @@
 
 *English · [Deutsch](README.de.md)*
 
-**An AI platform for confidential company data. Not a chatbot with a database.**
+**An AI platform for IT infrastructure and company knowledge. Not a chatbot with a database.**
 
-Argus runs entirely on your own hardware, in your data center or on your own VM in Azure. It
-connects a local language model with the company's knowledge, with domain functions and with
+Argus runs on your own servers, in your data center or on your own VM in Azure. It connects a
+language model with the company's knowledge, with its config repositories and servers, and with
 tools that only run under control. The platform decides what the model may read, execute and
-send out, and logs it. The model has no internet access and can be exchanged. The browser chat
-is only the user interface.
+send out, and logs it. The company decides which model answers: Claude by Anthropic through the
+API or a local model where nothing leaves the building. The browser chat is only the user
+interface.
 
 ![Question to your own documents: search step, documents found with relevance, answer](images/chat-dokumente.png)
 
 **Contents:** [What Argus is](#what-argus-is) · [What it is for](#what-it-is-for) ·
-[What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [Example: check run](#example-argus-checks-a-change-against-real-servers-before-it-takes-effect) · [How Argus grew](#how-argus-grew) ·
+[What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [Example: check run](#example-argus-checks-a-change-against-real-servers-before-it-takes-effect) ·
+[Example: IDE](#example-developers-use-argus-from-their-coding-assistant) · [Which model](#which-model) · [How Argus grew](#how-argus-grew) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) ·
 [How a task runs](#how-a-task-runs) · [Security](#security) · [Measured](#measured) ·
 [Where it is heading](#where-it-is-heading) · [Source code and license](#source-code-and-license)
@@ -30,12 +32,13 @@ outside the model.
 |---|---|---|
 | Who decides what is allowed? | the model, steered by the prompt | a policy engine checks every route, tool and outbound path with fresh permissions from the database; anything unknown is blocked |
 | Who sees which documents? | often everyone sees everything in the index | knowledge areas (global, department, project, personal, infra/network); the index filters before a text chunk reaches the model |
-| Can company data leak? | depends on provider and contract | the model has no internet access at all; once a conversation has read company data, every outbound path in it is blocked |
+| Can company data leak? | depends on provider and contract | the model only gets the chunks the person may read, and passwords from repositories are redacted beforehand; once a conversation has read company data, every path to the internet in it is blocked; with a local model nothing leaves the building |
 | What happens with code? | usually nothing, or it runs on the server | it runs in isolated sandboxes without network, under gVisor, with one container per chat |
 | Long tasks | break on restart | persistent job queue with progress, cancel and resume |
 | Changes to systems | not supported or unchecked | proposals as merge requests, checked in the sandbox; merging and rollout stay with people |
 | Evidence | chat history | signed audit log with HMAC chain, forwarded to the SIEM |
-| Model | fixed by the provider | exchangeable through a standard API; switching is configuration |
+| Model | fixed by the provider | Claude through the API or local; switching is a setting, and everyone picks in the chat from the models their role may use |
+| Cost | flat per seat or unclear | usage per day, account and model visible, daily limit per role |
 | Extension | rebuild the application | switchable modules, domain workflows, MCP tools, job types |
 
 The value is not in the language model but in the platform around it: permissions, isolation,
@@ -44,27 +47,26 @@ accounts, knowledge areas, rules or audit.
 
 ## What it is for
 
-Many companies use a cloud assistant such as Microsoft 365 Copilot for general office
-knowledge. Documents with high protection needs stay out of it because they should not or must
-not go to a cloud service: customer documents under NDA, specifications and drawings,
-complaints and 8D reports, contracts and prices, network and system configurations. Argus takes
-exactly that part and complements the cloud assistant instead of replacing it.
+Argus is built for IT teams that run servers, networks and cloud resources: infrastructure,
+network, security, workplace and automation. A general assistant such as Microsoft 365 Copilot
+knows neither the company's config repositories nor its servers and may not check anything
+there. Argus knows both, works inside the usual flow of Git and merge requests, and never changes
+running systems itself.
 
 | Area | What Argus helps with |
 |---|---|
-| Quality and engineering | questions to documents with sources, reading scans and photos, comparing complaints, rating 8D reports according to ISO 9001 |
-| Company knowledge | answers from policies, contracts and work instructions with sources, separated by knowledge area; onboarding new colleagues |
-| Analysis | analysing tables and files in a sandbox without internet, results as a file |
-| IT and infrastructure | reading config repos, reviewing merge requests, checking Ansible, Terraform, Bicep and PowerShell, delivering changes as merge requests |
-| Development | using Argus tools straight from VS Code and Visual Studio (MCP) |
-| IT security and governance | roles, policy, audit log, SIEM integration, switchable modules, sign-in with Entra ID |
+| Infrastructure and network | reading config repos, reviewing merge requests, checking Ansible, Terraform, Bicep and PowerShell, delivering changes as merge requests, check runs against real servers |
+| Operations knowledge | answers from runbooks, operations manuals, policies and vendor documentation with sources, separated by knowledge area; onboarding new colleagues |
+| Development and automation | using Argus tools straight from VS Code and the terminal (MCP), checking and testing scripts in the sandbox |
+| Analysis | analysing tables, logs and exports in a sandbox without internet, results as a file |
+| IT security and governance | roles, policy, audit log, SIEM integration, switchable modules, sign-in with Entra ID, cost limited per role |
 
-**An example.** A quality engineer asks: "What caused complaint RK-2025-0041 and which
-immediate actions were agreed?" Argus searches the ingested reports and answers with sources. If
-she asks for a web search in the same conversation, Argus refuses: this conversation has read
-company data, so nothing leaves it any more.
+**An example.** A colleague asks about the cause and immediate actions in an internal report.
+Argus searches the ingested documents and answers with sources. If she asks for a web search in
+the same conversation, Argus refuses: this conversation has read company data, so nothing from
+it goes to the internet any more.
 
-![Lock after company data: in the conversation with the complaint report, Argus refuses the web search, the steps carry a lock](images/sperre.png)
+![Lock after company data: in the conversation with an internal report, Argus refuses the web search, the steps carry a lock](images/sperre.png)
 
 ## What Argus can do
 
@@ -72,10 +74,10 @@ company data, so nothing leaves it any more.
 
 - **Questions to your own documents:** PDF, Word, OpenDocument, Excel, PowerPoint, EPUB, HTML
   and text. Search combines meaning (bge-m3) and keywords (BM25) and ranks hits with a
-  reranker. It matches identifiers such as part or complaint numbers literally. The source list
+  reranker. It matches identifiers such as host names, ticket or serial numbers literally. The source list
   comes from the search, not from the model's text, so it cannot be made up.
-- **Images, scans and handwriting:** the local model reads pages without a text layer and
-  photos itself and transcribes them, tables as tables. No separate OCR service, no second model.
+- **Images, scans and handwriting:** the language model reads pages without a text layer,
+  photos and screenshots itself and transcribes them, tables as tables. No separate OCR service.
 - **Knowledge areas:** global, department, project, personal and the confidential area
   infra/network. Documents can be shared one by one; everyone only finds what they may read.
 - **Files in the chat:** an attached file lands in the account's own area; results are ready for
@@ -83,14 +85,8 @@ company data, so nothing leaves it any more.
 - **Web research with sources** through its own search instance, strictly separated from
   conversations with company data.
 
-### Domain functions
+### Analysis and longer tasks
 
-- **8D rating according to ISO 9001:** Argus rates 8D reports as evidence of corrective action,
-  as ISO 9001 requires. It uses 80 questions modelled on the VDA method assessment. The questions
-  and the test reports used for measuring came from the general domain knowledge of current
-  frontier AI models, not from copied standard or association texts. Result: fulfilment and
-  traffic light per discipline, recommendation (approve, rework, reject), findings with quote,
-  page and requests to the supplier.
 - **Calculation and analysis** in a sandbox without internet (Python, tables) that only gets the
   account's named files.
 - **Missions and sub-agents** for tasks with many steps, as background jobs with progress in the
@@ -103,8 +99,9 @@ company data, so nothing leaves it any more.
   and device configurations (IOS, NX-OS, EOS, Junos) are split into blocks with line ranges. A
   secret scan redacts passwords, keys and tokens before anything enters the index.
 - **Work sandbox per chat:** each chat gets its own container without network and without
-  root, with OpenTofu, tflint, Bicep, PowerShell with PSScriptAnalyzer and Pester, ansible-lint
-  and yamllint. Argus checks out a repo there, edits files, checks them and shows the diff. The
+  root, with OpenTofu, tflint, Bicep, PowerShell with PSScriptAnalyzer and Pester, ansible-lint,
+  yamllint and Python checks with tests. Argus checks out a repo there, edits files, checks and
+  tests them and shows the diff. The
   container sleeps encrypted when idle. The Git token always stays in the backend.
 - **Merge request review:** Argus fetches an MR, puts base and head into the sandbox, runs
   checks only on the changed files and writes a review in fixed categories: syntax, logic,
@@ -123,6 +120,9 @@ company data, so nothing leaves it any more.
   through Argus's MCP endpoint, signed in via OAuth with the same roles as in the browser.
   Confirmations appear in the Argus web UI so no IDE agent can approve itself. Optionally the
   assistant runs on the local Argus model.
+- **Coming next: Proxmox and NetBox.** Argus reads virtual machines, nodes, storage and load
+  from Proxmox and devices, sites and IP addresses from NetBox, with read-only access. Changes to
+  these systems still go only through code in the repository and a merge request.
 
 ### Platform
 
@@ -131,32 +131,39 @@ company data, so nothing leaves it any more.
 - **Roles:** six fixed roles plus custom ones, several per account; administrators do not see
   other people's files. Sign-in locally or with Microsoft Entra ID, with app roles, MFA and
   Conditional Access from Entra.
+- **Model choice per conversation:** everyone picks in the chat from the models their role may
+  use, for example Claude Sonnet for everyday work and Claude Opus for hard tasks. The platform
+  checks the permission on every call, not just in the UI.
+- **Cost control:** Argus counts calls, tokens and cost per day, account and model, without
+  storing content. A daily limit per role caps spending; once it is reached, Argus says so
+  clearly instead of silently switching to another model. The monitor shows today's usage and
+  the last seven days.
 - **Switchable modules:** knowledge base, files, web search, cloud, MCP, sandbox, missions,
-  sub-agents, 8D, speech, infra/IaC and IDE, each for the whole company.
+  sub-agents, infra/IaC and IDE, each for the whole company.
 - **Job queue** in PostgreSQL: long tasks survive a restart, show progress and re-check
   permissions at every step.
 - **MCP client:** connect external tools over MCP, approved per server, every call goes through
   the policy.
 - **Traceability:** every tool step in the chat, in-house tracing, signed audit log forwarded to
   the SIEM.
-- **Speech:** speech recognition and text-to-speech run locally; user interface in German and
-  English.
-- **Virus scan and data classification:** uploaded files are scanned before processing,
-  classifications from Microsoft Purview feed into the knowledge areas.
+- **Bilingual:** user interface and messages in German and English.
 
 ### Operations
 
 - **Guided installer** for Linux and Windows: downloads and verifies the models, generates all
   secrets, derives context and parallelism from the GPU and picks the engine (llama.cpp, vLLM or
-  SGLang). Models always run in 4 bit.
+  SGLang). Local models always run in 4 bit.
+- **Two operating modes:** with Claude through the API, so the language model needs no GPU, or
+  with a local model. The API key lives in Azure Key Vault or as a secret on the server, never in the
+  chat and never with the model.
 - **Azure and on-prem on equal terms:** Bicep template for a GPU VM with Key Vault and managed
   identity, `prepare-ubuntu.sh` and a checklist for your own servers.
 - **Offline bundle** for servers without internet; a registry is optional.
 - **Update and rollback** with a backup first and automatic rollback on failure; a timer on the
   server pulls the approved version without any inbound port.
 - **Backup and restore** with manifest, checksums and a separate key archive.
-- **Several models** side by side, for example a fast default model and a large one for hard
-  tasks, each measured before a switch.
+- **Several models** side by side, each measured before a switch (see
+  [Which model](#which-model)).
 
 ## Example: Argus fixes a network configuration
 
@@ -303,8 +310,9 @@ second person still has to agree.
 
 ![The bell shows two open approvals from the IDE next to the IDE chat](images/ide-glocke.png)
 
-**5. Optional: the company's own model.** Instead of a cloud model the assistant can also run on
-the local model of Argus. Then the conversation with the assistant stays inside the company too.
+**5. Optional: the Argus model.** Instead of its own cloud account the assistant can also work
+through Argus, today with the local model. Then the conversation with the assistant stays inside
+the company too.
 
 **What this brings**
 
@@ -313,6 +321,27 @@ the local model of Argus. Then the conversation with the assistant stays inside 
 - **Same rules as in the browser:** same account, same roles, same limits; every call is in the
   audit log.
 - **People decide:** changes only happen after a click in Argus, never by the assistant alone.
+
+## Which model
+
+Argus separates the platform from the language model. Permissions, knowledge areas, locks, audit
+and tools are the same whichever model answers. Two paths are built in:
+
+| | Claude through the API | Local model |
+|---|---|---|
+| Models | Claude Sonnet by default, Claude Opus for hard tasks, Claude Haiku for small internal tasks | Qwen4-35B-A3B, its predecessor Qwen3.6 also selectable |
+| Hardware | no GPU needed for the language model | GPU with at least 16 GB |
+| Data | the text chunks needed for an answer go to Anthropic | nothing leaves the building |
+| Cost | by usage, capped per role, visible in the monitor | power and hardware |
+| Strength | large, current models without model hardware of your own; the choice per conversation matches quality and cost to the task | full control, even without internet |
+
+What stays the same either way: the model only sees what the person may read. Passwords and keys
+from repositories are redacted before the index. Web search and company data never meet in the
+same conversation. Tools, approvals and sandboxes are decided by the platform, not by the model.
+
+For Claude, Argus uses Anthropic's official interfaces with caching for recurring instructions,
+so long conversations stay affordable. If the API fails, Argus can optionally fall back to the
+local model. It never switches model silently because a daily limit was reached.
 
 ## How Argus grew
 
@@ -326,7 +355,7 @@ foundation itself also grew piece by piece.
 | Expansion | web research through an own SearXNG instance instead of the paid cloud service Tavily, calculation sandbox, actions only after confirmation, file access over MCP, speech and Telegram |
 | Character and memory | behaviour, skills and way of working in separate files (Soul, Skills, Agents), memory that learns from conversations, missions with sub-agents, scans and images |
 | Own interface | first Chainlit, then Open WebUI, today a self-built web interface with dashboard, voice console and metrics that knows roles and permissions |
-| Phases 0 to 5 | policy engine, roles, knowledge areas, rules for outbound paths, per-account encryption, audit and SIEM, Entra ID, MCP approval per server, 8D rating |
+| Phases 0 to 5 | policy engine, roles, knowledge areas, rules for outbound paths, per-account encryption, audit and SIEM, Entra ID, MCP approval per server |
 | Phase 6 | switchable modules with clear block messages, UI in German and English |
 | Phase 7 | job queue with progress, cancel, resume and separate workers |
 | Phase 8 | update and rollback, offline bundle, Azure and on-prem, engine choice, secrets from Key Vault, load test |
@@ -334,21 +363,23 @@ foundation itself also grew piece by piece.
 | Phase 10 | writing to Git: branch, commit and merge request after confirmation |
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP for Codex and Claude Code: sign-in with OAuth, approval in the browser, local Argus model for the IDE |
-| Next: Phase 13 | several models, scaling, virus scan, Purview, read-only PowerShell against test systems, convenience features |
+| Phase 13, part 1 | new local model Qwen 4: more tasks solved, more defects found, more text at once |
+| Focus on IT infrastructure | Claude through the API as a second model path, model choice per conversation by role, cost and daily limit per role, Python checks in the work sandbox; functions outside IT removed |
+| Next | measuring with Claude, confidential conversations automatically local, Proxmox and NetBox read-only, running without a GPU, then the rest of Phase 13 |
 | After that | personal memory, house rules, document tools and improvement suggestions: Argus learns, people approve (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Web research in a separate conversation: searches, pages read, answer with sources](images/recherche.png) | ![8D rating in the chat with fulfilment, recommendation and weakest disciplines](images/8d-bewertung.png) |
-| Web research with sources in a separate conversation | 8D rating according to ISO 9001, questions modelled on the VDA method assessment |
-| ![A user attaches a table, Argus analyses it in the sandbox and stores the result as CSV](images/datei-auswertung.png) | ![A photo in the chat: Argus reads a motor's rating plate](images/bild-im-chat.png) |
-| Analysing a table in the sandbox without internet | Reading a photo of a rating plate |
-| ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) | ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) |
-| Scanned inspection report: characteristics out of tolerance | Admin monitor |
+| ![Web research in a separate conversation: searches, pages read, answer with sources](images/recherche.png) | ![A user attaches a table, Argus analyses it in the sandbox and stores the result as CSV](images/datei-auswertung.png) |
+| Web research with sources in a separate conversation | Analysing a table in the sandbox without internet |
+| ![A photo in the chat: Argus reads a motor's rating plate](images/bild-im-chat.png) | ![Question to a scanned inspection report without a text layer](images/scan-im-chat.png) |
+| Reading a photo of a rating plate | Scanned report without a text layer: values out of tolerance |
+| ![Admin monitor: throughput, load, tool calls, audit log](images/monitor.png) | |
+| Admin monitor | |
 
-*The screenshots show Argus with the model Qwen3.6-35B-A3B. Documents, companies and names in
+*The screenshots show Argus with the local model Qwen3.6-35B-A3B. Documents, companies and names in
 them are made up. The UI is shown in German; it also runs in English.*
 
 ## Architecture
@@ -357,7 +388,8 @@ The model generates and understands text and images and proposes tool calls. Eve
 platform: the backend (FastAPI) and the agent (LangGraph) drive the steps, versioned prompts and
 domain code define how it works, the policy engine decides on every action. Knowledge lives in
 documents, the search index and the database and is not trained into the model. New capabilities
-arrive as a tool, module or job type, not through new training.
+arrive as a tool, module or job type, not through new training. Whether the model
+runs locally or Claude answers through the API changes nothing about this structure.
 
 ```mermaid
 flowchart LR
@@ -369,10 +401,10 @@ flowchart LR
     CAD["caddy<br/>TLS, ports 80/443"]
     API["rag-backend<br/>FastAPI · agent · policy · UI"]
     subgraph INT["internal network, no egress"]
-      LLM["llm<br/>llama.cpp · vLLM · SGLang"]
+      LLM["llm, optional<br/>llama.cpp · vLLM · SGLang"]
       EMB["embed · rerank"]
       DB[("postgres · qdrant")]
-      VO["stt · tts · phoenix"]
+      VO["phoenix<br/>tracing"]
     end
     subgraph SBX["sandboxes, no network, gVisor"]
       CS["calc-sandbox"]
@@ -383,9 +415,11 @@ flowchart LR
   end
   GIT[("Git server<br/>e.g. Gitea")]
   SIEM[("SIEM")]
+  ANT(("Claude API<br/>Anthropic"))
   WEB --> CAD --> API
   IDE --> CAD
-  API --> LLM
+  API -->|"local"| LLM
+  API -->|"or via API"| ANT
   API --> EMB
   API --> DB
   API --> CS
@@ -397,8 +431,8 @@ flowchart LR
 
 | Network | Egress | Who is in it |
 |---|---|---|
-| intern | no | model, search, databases, speech, tracing, backend |
-| backend | yes | backend, search instance |
+| intern | no | local model, search, databases, tracing, backend |
+| backend | yes | backend (also to the Claude API), search instance |
 | sandbox, sandbox-ctl | no | calculation sandbox, sandbox manager, backend |
 | work sandboxes | none at all | one container per chat |
 | edge | ingress | only caddy and backend |
@@ -416,7 +450,7 @@ Example: someone from the network team asks Argus to review a merge request.
 2. **Fetch:** the backend fetches the MR from the Git server with its service account. The token
    never leaves the backend.
 3. **Sandbox:** base and head go into the chat's work sandbox. From now on the conversation
-   counts as confidential and every outbound path is blocked.
+   counts as confidential and every path to the internet is blocked.
 4. **Check:** matching checks run as jobs only on the changed files, without network.
 5. **Assess:** the model weighs the findings, adds its own and writes the review in fixed
    categories. If it wants to change something, it proposes a merge request that the person
@@ -433,7 +467,7 @@ permissions, approvals and isolation, not on the model behaving correctly.
 
 | Argus is secure because … | Verifiable through |
 |---|---|
-| the model technically cannot send anything out | network check `setup/check_networks.py` in CI |
+| the model itself cannot send anything out: only the platform calls tools, and only the backend and the search instance reach the internet | network check `setup/check_networks.py` in CI |
 | company data and the internet never meet in the same conversation | rule tests, agent benchmark (security group) |
 | everyone only sees what they may see | test matrix of all routes and tools against every role |
 | code only runs in sandboxes without network, never on the server | compose file, sandbox tests under runc and gVisor |
@@ -444,13 +478,16 @@ permissions, approvals and isolation, not on the model behaving correctly.
 
 What it does not mean: Argus is not a TISAX certificate, but it makes the relevant properties
 verifiable. Whoever has root on the server can reach data at runtime. The audit log only becomes
-immutable in the SIEM.
+immutable in the SIEM. With Claude, the text chunks of a conversation go to Anthropic; if you do
+not want that for certain data, use the local model for it.
 
 ## Measured
 
-Measured on a PC with an RTX 5070 Ti (16 GB), a graphics card from the consumer market, and the
-language model Qwen4-35B-A3B. Argus has used it since December 2026; its predecessor was
-Qwen3.6-35B-A3B. Rows marked * were still measured with the predecessor. The
+Measured with the local model on a PC with an RTX 5070 Ti (16 GB), a graphics card from the
+consumer market, and the language model Qwen4-35B-A3B. Argus has used it since December 2026;
+its predecessor was Qwen3.6-35B-A3B. Rows marked * were still measured with the predecessor.
+Benchmarks with Claude follow with the first operation through the API, using the same test
+cases. The
 numbers show the development state, not the capacity on target hardware. All benchmarks live in
 the source repository and can be repeated. The test cases are deliberately hard and contain
 hidden defects and attacks.
@@ -462,10 +499,9 @@ hidden defects and attacks.
 | Reviewing a merge request | 55 of 57 deliberately planted defects found (96 %; predecessor: 52), median 52 s | very good: the expert gets almost every defect reported |
 | Fixing defects and proposing a merge request * | 30 of 57 defects corrected without human help, 24 merge requests in about a minute each. Argus left defect-free code unchanged in 4 of 5 cases. Argus may only change a line if it can name a concrete defect for it; this cut unnecessary changes from 144 to 14 lines | good for a small model on a single GPU. What Argus does not fix itself, the review reports, and a person checks every merge request anyway. Larger models should raise the share |
 | Scans, photos and handwriting * | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
-| 8D rating * | five reports of known quality rated correctly, all recommendations right | good, small sample |
 | Speed | 81 to 84 tokens/s (a token is roughly part of a word) | faster than you can read along |
 | Text one request can hold | 100,000 tokens, previously 72,000 | well over a hundred pages at once |
-| Automated tests | over 1,100 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
+| Automated tests | almost 1,500 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
 
 **What the new language model brought:** it solves more tasks correctly, finds more defects and can
 read more text at once. The price: on this graphics card it reads long documents more slowly. The
@@ -478,12 +514,21 @@ module to switch it off, a data source as knowledge area, MCP server or domain w
 runs as a job type, and a benchmark of its own. That way they inherit permissions, blocks, audit
 and the off switch without rebuilding model, UI or security model.
 
-**Next: Phase 13**
+**Next**
 
-- Several models at once, choice per task, and scaling across several instances.
-- Virus scan for uploads and Microsoft Purview for sensitivity labels.
-- Read-only PowerShell against test systems, with the same check runners and approvals as Phase 11.
-- Convenience features in chat and administration.
+- **Measuring Claude in operation:** the same benchmarks as for the local model, plus cost per
+  task.
+- **Confidential data automatically local:** a switch that hands conversations with documents
+  classified as confidential to the local model while the rest runs on Claude.
+- **Proxmox and NetBox read-only:** virtual machines, nodes and storage from Proxmox, devices,
+  sites and IP addresses from NetBox, as a source for answers and for checks. Changes still go
+  only through code in the repository.
+- **Coding assistants through Argus to Claude:** Codex and Claude Code then use the company's
+  Claude account, with the same roles, limits and logs.
+- **Running entirely without a GPU:** installation without a local model for CPU-only servers,
+  and the local model on the CPU as a fallback when the API cannot be reached.
+- **Rest of Phase 13:** virus scan for uploads, Microsoft Purview for sensitivity labels,
+  read-only PowerShell against test systems, scaling and convenience features.
 
 **After that: memory, house rules and documents**
 
@@ -523,23 +568,23 @@ remember or do better, and people approve whatever stays permanently.
 
 **New data sources and integrations**
 
-- SharePoint and Teams through Microsoft Graph with the signed-in person's permissions; reading
-  and answering stays local.
+- SharePoint and Teams through Microsoft Graph with the signed-in person's permissions.
 - More Git platforms (GitLab, Azure DevOps, Bitbucket) through the same adapter.
-- NetBox, ticketing, monitoring and CMDB as MCP servers or domain modules.
+- Ticketing, monitoring and CMDB as MCP servers or modules.
 
-**New domains**
+**More IT areas**
 
-- Purchasing and supplier rating, document control, inspection planning, change management:
-  each as a domain workflow with its own benchmark, like the 8D rating today.
+- Change management: prepare the change description, risk and rollback plan from the merge
+  request, as a template for the CAB.
+- Security and workplace: check hardening baselines and policies against configurations, with a
+  benchmark of its own per area.
 - Agents that handle recurring work in the background, for example nightly reviews of open merge
   requests or comparing device configurations against the target state, always approved by people.
 
 **Models**
 
-- Larger models such as gpt-oss-120b in 4 bit on a card with 80 or 96 GB, chosen by our own
-  benchmarks.
-- A model per task: a fast one for chat, a large one for reviews and long missions.
+- New Claude models by setting, after our own benchmarks.
+- Larger local models such as gpt-oss-120b in 4 bit on a card with 80 or 96 GB.
 
 ## Source code and license
 
