@@ -119,10 +119,17 @@ it goes to the internet any more.
   knowledge search, questions with sources, review, file checks, merge requests and check runs
   through Argus's MCP endpoint, signed in via OAuth with the same roles as in the browser.
   Confirmations appear in the Argus web UI so no IDE agent can approve itself. Optionally the
-  assistant runs on the local Argus model.
-- **Coming next: Proxmox and NetBox.** Argus reads virtual machines, nodes, storage and load
-  from Proxmox and devices, sites and IP addresses from NetBox, with read-only access. Changes to
-  these systems still go only through code in the repository and a merge request.
+  assistant works through Argus with the company's model.
+- **Reading Proxmox:** Argus answers questions about the cluster, virtual machines, containers,
+  storage, backups and recent tasks, for example "Which VMs have no backup?". It uses a
+  read-only token and does not send it if the server's certificate does not match.
+- **Reading NetBox:** devices, virtual machines, IP addresses, networks and VLANs from the
+  network documentation, as a source for answers in the chat. Argus cannot change anything in
+  NetBox.
+- **Check runs with NetBox and Proxmox:** for Ansible check runs you pick site, role or tag from
+  NetBox instead of an inventory file; whoever approves sees the full host list. `tofu plan`
+  calculates against Proxmox what would change, without changing anything. Changes still go only
+  through code in the repository and a merge request.
 
 ### Platform
 
@@ -153,8 +160,9 @@ it goes to the internet any more.
 - **Guided installer** for Linux and Windows: downloads and verifies the models, generates all
   secrets, derives context and parallelism from the GPU and picks the engine (llama.cpp, vLLM or
   SGLang). Local models always run in 4 bit.
-- **Two operating modes:** with Claude through the API, so the language model needs no GPU, or
-  with a local model. The API key lives in Azure Key Vault or as a secret on the server, never in the
+- **Two operating modes:** the installer asks whether Claude through the API or a local model
+  answers. With Claude only, the server needs no GPU and downloads no language model, for
+  example a VM on Proxmox. The API key lives in Azure Key Vault or as a secret on the server, never in the
   chat and never with the model.
 - **Azure and on-prem on equal terms:** Bicep template for a GPU VM with Key Vault and managed
   identity, `prepare-ubuntu.sh` and a checklist for your own servers.
@@ -310,9 +318,10 @@ second person still has to agree.
 
 ![The bell shows two open approvals from the IDE next to the IDE chat](images/ide-glocke.png)
 
-**5. Optional: the Argus model.** Instead of its own cloud account the assistant can also work
-through Argus, today with the local model. Then the conversation with the assistant stays inside
-the company too.
+**5. Optional: the Argus model.** Instead of a cloud account per person the assistant can also
+work through Argus. Claude Code then uses the company's Claude account or the local model, Codex
+the local model. Permissions, daily limit and logging apply as in the chat; with the local model
+the conversation with the assistant stays inside the company too.
 
 **What this brings**
 
@@ -339,6 +348,11 @@ What stays the same either way: the model only sees what the person may read. Pa
 from repositories are redacted before the index. Web search and company data never meet in the
 same conversation. Tools, approvals and sandboxes are decided by the platform, not by the model.
 
+**Confidential data automatically local.** If you run both paths, you can set a switch: once a
+conversation has read company data, only the local model answers in it, for the rest of the
+conversation too. Without a local model Argus blocks the answer with a clear message instead of
+handing the data to Claude after all.
+
 For Claude, Argus uses Anthropic's official interfaces with caching for recurring instructions,
 so long conversations stay affordable. If the API fails, Argus can optionally fall back to the
 local model. It never switches model silently because a daily limit was reached.
@@ -364,8 +378,9 @@ foundation itself also grew piece by piece.
 | Phase 11 | read-only check runner: Ansible check, `tofu plan` and Bicep what-if, four-eyes approval for production |
 | Phase 12 | IDE integration over MCP for Codex and Claude Code: sign-in with OAuth, approval in the browser, local Argus model for the IDE |
 | Phase 13, part 1 | new local model Qwen 4: more tasks solved, more defects found, more text at once |
-| Focus on IT infrastructure | Claude through the API as a second model path, model choice per conversation by role, cost and daily limit per role, Python checks in the work sandbox; functions outside IT removed |
-| Next | measuring with Claude, confidential conversations automatically local, Proxmox and NetBox read-only, running without a GPU, then the rest of Phase 13 |
+| Focus on IT infrastructure | Claude through the API as a second model path, model choice per conversation by role, cost and daily limit per role, confidential data automatically local, coding assistants through Argus to Claude, installation without a GPU, Python checks in the work sandbox; functions outside IT removed |
+| Proxmox and NetBox | Proxmox and NetBox read-only in the chat, `tofu plan` against Proxmox, Ansible check runs with hosts from NetBox |
+| Next | acceptance with Claude at the first customer, then the rest of Phase 13 |
 | After that | personal memory, house rules, document tools and improvement suggestions: Argus learns, people approve (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
@@ -414,6 +429,7 @@ flowchart LR
     SX["searxng"]
   end
   GIT[("Git server<br/>e.g. Gitea")]
+  INF[("Proxmox · NetBox")]
   SIEM[("SIEM")]
   ANT(("Claude API<br/>Anthropic"))
   WEB --> CAD --> API
@@ -425,6 +441,7 @@ flowchart LR
   API --> CS
   API --> SM --> WS
   API -->|"read, merge request"| GIT
+  API -->|"read only"| INF
   API -->|audit| SIEM
   API --> SX -->|web search| NET((Internet))
 ```
@@ -479,7 +496,7 @@ permissions, approvals and isolation, not on the model behaving correctly.
 What it does not mean: Argus is not a TISAX certificate, but it makes the relevant properties
 verifiable. Whoever has root on the server can reach data at runtime. The audit log only becomes
 immutable in the SIEM. With Claude, the text chunks of a conversation go to Anthropic; if you do
-not want that for certain data, use the local model for it.
+not want that for company data, switch them automatically to the local model.
 
 ## Measured
 
@@ -501,7 +518,7 @@ hidden defects and attacks.
 | Scans, photos and handwriting * | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
 | Speed | 81 to 84 tokens/s (a token is roughly part of a word) | faster than you can read along |
 | Text one request can hold | 100,000 tokens, previously 72,000 | well over a hundred pages at once |
-| Automated tests | almost 1,500 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
+| Automated tests | almost 1,700 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
 
 **What the new language model brought:** it solves more tasks correctly, finds more defects and can
 read more text at once. The price: on this graphics card it reads long documents more slowly. The
@@ -516,17 +533,10 @@ and the off switch without rebuilding model, UI or security model.
 
 **Next**
 
-- **Measuring Claude in operation:** the same benchmarks as for the local model, plus cost per
-  task.
-- **Confidential data automatically local:** a switch that hands conversations with documents
-  classified as confidential to the local model while the rest runs on Claude.
-- **Proxmox and NetBox read-only:** virtual machines, nodes and storage from Proxmox, devices,
-  sites and IP addresses from NetBox, as a source for answers and for checks. Changes still go
-  only through code in the repository.
-- **Coding assistants through Argus to Claude:** Codex and Claude Code then use the company's
-  Claude account, with the same roles, limits and logs.
-- **Running entirely without a GPU:** installation without a local model for CPU-only servers,
-  and the local model on the CPU as a fallback when the API cannot be reached.
+- **Acceptance with Claude:** a ready-made test program checks the connection, tools, images and
+  cost booking at the customer's site with their key, then the large benchmarks, with a fixed
+  cost limit.
+- **Local model on the CPU** as a fallback when the API cannot be reached.
 - **Rest of Phase 13:** virus scan for uploads, Microsoft Purview for sensitivity labels,
   read-only PowerShell against test systems, scaling and convenience features.
 
