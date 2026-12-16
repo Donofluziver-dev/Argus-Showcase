@@ -15,7 +15,9 @@ interface.
 
 **Contents:** [What Argus is](#what-argus-is) · [What it is for](#what-it-is-for) ·
 [What Argus can do](#what-argus-can-do) · [Example: Git](#example-argus-fixes-a-network-configuration) · [Example: check run](#example-argus-checks-a-change-against-real-servers-before-it-takes-effect) ·
-[Example: IDE](#example-developers-use-argus-from-their-coding-assistant) · [Which model](#which-model) · [How Argus grew](#how-argus-grew) ·
+[Example: IDE](#example-developers-use-argus-from-their-coding-assistant) ·
+[Example: Windows, Proxmox, NetBox](#example-argus-looks-at-windows-servers-proxmox-and-netbox) ·
+[Example: roles and virus scan](#example-roles-virus-scan-and-sensitivity-labels) · [Which model](#which-model) · [How Argus grew](#how-argus-grew) ·
 [Screenshots](#screenshots) · [Architecture](#architecture) ·
 [How a task runs](#how-a-task-runs) · [Security](#security) · [Measured](#measured) ·
 [Where it is heading](#where-it-is-heading) · [Source code and license](#source-code-and-license)
@@ -130,12 +132,16 @@ it goes to the internet any more.
   NetBox instead of an inventory file; whoever approves sees the full host list. `tofu plan`
   calculates against Proxmox what would change, without changing anything. Changes still go only
   through code in the repository and a merge request.
+- **Windows servers over PowerShell, read-only:** services, updates, volumes, network, firewall,
+  event log and local accounts through a JEA endpoint that only offers read commands. Argus only
+  sends commands from a fixed list, never script text, and a second person approves every
+  query.
 
 ### Platform
 
 - **Policy engine:** one place decides on every route, tool, outbound path, mission step and job:
   allow, confirm or block, always with a reason.
-- **Roles:** six fixed roles plus custom ones, several per account; administrators do not see
+- **Roles:** eight fixed roles plus custom ones, several per account; administrators do not see
   other people's files. Sign-in locally or with Microsoft Entra ID, with app roles, MFA and
   Conditional Access from Entra.
 - **Model choice per conversation:** everyone picks in the chat from the models their role may
@@ -145,6 +151,11 @@ it goes to the internet any more.
   storing content. A daily limit per role caps spending; once it is reached, Argus says so
   clearly instead of silently switching to another model. The monitor shows today's usage and
   the last seven days.
+- **Virus scan:** ClamAV checks uploads, images, documents before indexing and archives from
+  repositories, without internet. If the scanner is down, files are rejected.
+- **Sensitivity labels from Microsoft Purview:** Argus reads the label from Office and PDF files
+  and classifies the conversation accordingly, without a connection to Microsoft. A
+  conversation's classification survives a restart.
 - **Switchable modules:** knowledge base, files, web search, cloud, MCP, sandbox, missions,
   sub-agents, infra/IaC and IDE, each for the whole company.
 - **Job queue** in PostgreSQL: long tasks survive a restart, show progress and re-check
@@ -172,6 +183,8 @@ it goes to the internet any more.
 - **Backup and restore** with manifest, checksums and a separate key archive.
 - **Several models** side by side, each measured before a switch (see
   [Which model](#which-model)).
+- **Several instances per model** with failover, including a second one on the CPU. If one
+  fails, another continues the answer, even mid-sentence.
 
 ## Example: Argus fixes a network configuration
 
@@ -331,6 +344,100 @@ the conversation with the assistant stays inside the company too.
   audit log.
 - **People decide:** changes only happen after a click in Argus, never by the assistant alone.
 
+## Example: Argus looks at Windows servers, Proxmox and NetBox
+
+Many questions in operations do not come from Git but from running systems: is the service still
+running? Which virtual machines have no backup? Which IP address is free? Argus queries these
+systems itself, always read-only. Queries against production servers are approved by a second
+person.
+
+**1. Windows servers, read-only.** An administrator reports problems on a SQL server and asks
+Argus to take a look. Argus proposes three fixed read commands: services, volumes and event log.
+It never sends free-form scripts. On the server a JEA endpoint only allows read commands anyway.
+If it offers more, Argus refuses the query.
+
+![Confirmation card: target, server, JEA endpoint and the three read commands, note about approval by a second person](images/ps-karte.png)
+
+**2. A second person approves.** The request appears under *Approvals*. Only someone with the
+infra expert role may approve it, never the person who asked.
+
+![Approvals page: open Windows query with approve and reject, earlier decisions below](images/ps-freigabe.png)
+
+**3. Argus assesses the result.** The result arrives in the chat as tables. Asked for it, Argus
+sums up what is broken and what is urgent: the SQL Server Agent crashed this morning, and the
+data volume is 95 % full.
+
+![Summary in the chat: SQL Server Agent stopped, data volume almost full, next steps](images/ps-auswertung.png)
+
+**4. Asking Proxmox and NetBox.** The same person asks about the Proxmox cluster and gets the
+load per node, the VMs without a backup and last night's failed run. From NetBox Argus names
+network, VLAN and free addresses for a new web server. It cannot change anything in either
+system.
+
+| | |
+|---|---|
+| ![Answer about the Proxmox cluster: table with CPU and RAM per node, VMs without backup, failed backup](images/proxmox-cluster.png) | ![Answer from NetBox: network and VLAN of the web servers and three free addresses](images/netbox-adresse.png) |
+| Proxmox: load and backups | NetBox: network, VLAN and free addresses |
+
+**5. Check runs with hosts from NetBox and a plan against Proxmox.** For an Ansible check run
+Argus takes the servers from NetBox, here all Linux servers at the Hamburg site. Whoever approves
+sees the full list. With OpenTofu Argus calculates against Proxmox what a plan would create,
+change or delete, without doing anything.
+
+| | |
+|---|---|
+| ![Confirmation card of the Ansible check run with inventory from NetBox by site and role](images/ansible-netbox-karte.png) | ![Result of the check run: per server, which lines would change](images/ansible-netbox-ergebnis.png) |
+| Ansible check run, hosts from NetBox | What would change on the servers |
+| ![Result of tofu plan against Proxmox: one new VM, nothing changed, nothing deleted](images/tofu-plan-ergebnis.png) | |
+| `tofu plan` against Proxmox: one new VM | |
+
+*Windows server, Proxmox and NetBox in these screenshots are replicas with made-up data. Real are
+Argus itself, the approvals, the Ansible check run against two Linux servers, the `tofu plan` and
+the answers of the local model Qwen 4.*
+
+**What this brings**
+
+- **Answers from the real state:** not from outdated documentation, but from what servers,
+  cluster and NetBox report right now.
+- **No risk for running systems:** read-only accounts and fixed commands, production only with a
+  second person.
+- **One place for everything:** Windows, Proxmox, NetBox, Git and documents in one conversation,
+  with the same roles and the same audit.
+
+## Example: roles, virus scan and sensitivity labels
+
+**Roles and permissions.** What a person may do in Argus is defined by their roles, permission by
+permission: which model, which knowledge areas, whether they may request or approve check runs.
+Eight roles come ready-made, custom ones can be added. With Entra ID the roles come from the
+company's app roles.
+
+| | |
+|---|---|
+| ![Infra user and infra expert roles compared: only the expert has the right to approve](images/rollen-infra.png) | ![Changing an account's role in account management](images/rollen-zuordnung.png) |
+| Infra user and infra expert: only the expert approves | Changing an account's roles |
+
+**Virus scan.** ClamAV checks every uploaded file, every document before indexing and every
+archive from a repository, without internet and also inside nested ZIP files. A finding is
+rejected and shows up in the monitor and the audit log. If the scanner is down, Argus accepts no
+files.
+
+| | |
+|---|---|
+| ![Upload of a ZIP file rejected: the virus scan found a test signature](images/virenscan-upload.png) | ![Monitor with the virus scanner's status and the latest findings](images/virenscan-monitor.png) |
+| Upload rejected (harmless EICAR test file) | Scanner status and latest findings in the monitor |
+
+**Sensitivity labels.** If a Word, Excel, PowerPoint or PDF file carries a label from Microsoft
+Purview, Argus reads it from the file itself, without a connection to Microsoft, and classifies
+the conversation accordingly. Administrators decide which label maps to which level.
+
+| | |
+|---|---|
+| ![Administration: mapping Purview labels to Argus levels](images/purview-zuordnung.png) | ![Attached Word file, recognised by Argus as confidential](images/purview-upload.png) |
+| Mapping labels to levels | File recognised as "confidential" when attached |
+
+*The labelled file was generated for the test, not taken from a real Microsoft tenant. The UI is
+shown in German; it also runs in English.*
+
 ## Which model
 
 Argus separates the platform from the language model. Permissions, knowledge areas, locks, audit
@@ -343,6 +450,8 @@ and tools are the same whichever model answers. Two paths are built in:
 | Data | the text chunks needed for an answer go to Anthropic | nothing leaves the building |
 | Cost | by usage, capped per role, visible in the monitor | power and hardware |
 | Strength | large, current models without model hardware of your own; the choice per conversation matches quality and cost to the task | full control, even without internet |
+
+![Model choice in the chat in Claude mode: Claude Sonnet 5.5 as default next to the input field](images/modellwahl.png)
 
 What stays the same either way: the model only sees what the person may read. Passwords and keys
 from repositories are redacted before the index. Web search and company data never meet in the
@@ -380,7 +489,8 @@ foundation itself also grew piece by piece.
 | Phase 13, part 1 | new local model Qwen 4: more tasks solved, more defects found, more text at once |
 | Focus on IT infrastructure | Claude through the API as a second model path, model choice per conversation by role, cost and daily limit per role, confidential data automatically local, coding assistants through Argus to Claude, installation without a GPU, Python checks in the work sandbox; functions outside IT removed |
 | Proxmox and NetBox | Proxmox and NetBox read-only in the chat, `tofu plan` against Proxmox, Ansible check runs with hosts from NetBox |
-| Next | acceptance with Claude at the first customer, then the rest of Phase 13 |
+| Phase 13, part 2 | Windows servers read-only over PowerShell and JEA, virus scan with ClamAV, sensitivity labels from Microsoft Purview, several model instances with failover |
+| Next | acceptance with Claude and tests against real Windows, Proxmox and NetBox systems at the first customer, delivery as ready-made images |
 | After that | personal memory, house rules, document tools and improvement suggestions: Argus learns, people approve (see [Where it is heading](#where-it-is-heading)) |
 
 ## Screenshots
@@ -489,6 +599,7 @@ permissions, approvals and isolation, not on the model behaving correctly.
 | everyone only sees what they may see | test matrix of all routes and tools against every role |
 | code only runs in sandboxes without network, never on the server | compose file, sandbox tests under runc and gVisor |
 | changes only arise as merge requests and people merge them | Git service account permissions, branch protection |
+| no malware reaches the index, chat or sandbox | ClamAV before any processing, no acceptance without the scanner, tests with EICAR also in nested archives |
 | external content counts as data, not as instructions | agent benchmark with injection in document, web page and repo |
 | everything is traceable | HMAC-chained audit, forwarded to the SIEM |
 | stored data is encrypted per account | AES-256-GCM, master key local or in Azure Key Vault |
@@ -517,8 +628,9 @@ hidden defects and attacks.
 | Fixing defects and proposing a merge request * | 30 of 57 defects corrected without human help, 24 merge requests in about a minute each. Argus left defect-free code unchanged in 4 of 5 cases. Argus may only change a line if it can name a concrete defect for it; this cut unnecessary changes from 144 to 14 lines | good for a small model on a single GPU. What Argus does not fix itself, the review reports, and a person checks every merge request anyway. Larger models should raise the share |
 | Scans, photos and handwriting * | 111 of 111 checks on 11 test pages; digit errors only below 150 dpi or at 4 pt font | very good |
 | Speed | 81 to 84 tokens/s (a token is roughly part of a word) | faster than you can read along |
+| Ten requests at once | no errors; the first word arrives after 8.4 s median, with one or two requests after 0.1 s | a consumer graphics card is enough for a small group; for ten people asking at exactly the same time you need a bigger card or a second instance |
 | Text one request can hold | 100,000 tokens, previously 72,000 | well over a hundred pages at once |
-| Automated tests | almost 1,700 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
+| Automated tests | over 1,900 tests, plus tests against real databases, Git and sandboxes | check every change before it ships |
 
 **What the new language model brought:** it solves more tasks correctly, finds more defects and can
 read more text at once. The price: on this graphics card it reads long documents more slowly. The
@@ -536,9 +648,9 @@ and the off switch without rebuilding model, UI or security model.
 - **Acceptance with Claude:** a ready-made test program checks the connection, tools, images and
   cost booking at the customer's site with their key, then the large benchmarks, with a fixed
   cost limit.
-- **Local model on the CPU** as a fallback when the API cannot be reached.
-- **Rest of Phase 13:** virus scan for uploads, Microsoft Purview for sensitivity labels,
-  read-only PowerShell against test systems, scaling and convenience features.
+- **First use on real systems:** a company's Windows servers, Proxmox and NetBox instead of
+  replicas, plus Entra ID and Purview in a real tenant.
+- **Delivery as ready-made images** with a guided installer.
 
 **After that: memory, house rules and documents**
 
